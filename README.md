@@ -1,12 +1,40 @@
-# DiskPeek for aaPanel
+<p align="center"><img src="diskpeek/icon.png" width="72" alt="DiskPeek"></p>
+<h1 align="center">DiskPeek for aaPanel</h1>
+<p align="center">Find what fills your server, inspect individual files and Docker images, and review every cleanup action before it runs.</p>
+<p align="center">
+  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/raw/refs/heads/main/dist/diskpeek.zip">Download DiskPeek 0.19.0</a></strong> ·
+  <a href="#install-or-update">Installation</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="https://buycoffee.to/lipskus">☕ Buy me a coffee</a>
+</p>
 
-DiskPeek 0.19.0 analyzes disk usage, compares scans and helps administrators review cleanup candidates, including Docker images. Inspect the proposed actions before enabling writes. Permanent deletion cannot be undone. Moving files to quarantine on the same filesystem does not free space.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
+  <img src="docs/images/overview-light.png" width="100%" alt="DiskPeek overview showing potential savings, current disk usage and changes since the previous scan">
+</picture>
+
+<p align="center"><sub>Demo server · <a href="docs/images/overview-light.png">Light theme</a> · <a href="docs/images/overview-dark.png">Dark theme</a></sub></p>
 
 ## Install or update
 
-Download [diskpeek.zip](dist/diskpeek.zip) using the raw download button. Upload that file in aaPanel's third-party plugin installer. The GitHub source archive has a different layout. The plugin includes the compiled UI and uses the panel's Python runtime. No Node installation is needed on the server.
+1. Download [diskpeek.zip](https://github.com/Lipskus/aapanel-diskpeek/raw/refs/heads/main/dist/diskpeek.zip) and keep it zipped. The GitHub source archive has a different layout.
+2. Upload the ZIP in aaPanel’s third-party plugin installer. The package includes the compiled UI and uses the panel’s Python runtime.
+3. Open DiskPeek and run a full scan. Review the largest areas in **Analyzer**, then open **Cleanup** to inspect individual candidates.
 
-After upgrading from 0.18, reopen the plugin and run a full scan to refresh category labels. Existing history may retain old labels. Recheck the cleanup selection before confirming any action. Uninstall retains settings, history and quarantine in /var/lib/diskpeek.
+**Before you confirm** — Check which actions are permanent. Moving files to quarantine on the same filesystem does not free space. For Docker images, verify that you can pull or rebuild the image before deleting it.
+
+Upgrading from 0.18? A full scan refreshes category labels. Older history may retain previous labels. Uninstalling keeps settings, history and quarantine in `/var/lib/diskpeek`.
+
+## Screenshots
+
+These screenshots show DiskPeek 0.19.0 running with synthetic data. Select an image to open it at full size.
+
+| Where did the space go? | What can I remove? |
+| --- | --- |
+| [![Disk map by category](docs/images/disk-map.png)](docs/images/disk-map.png) | [![Cleanup candidates and safety checks](docs/images/cleanup.png)](docs/images/cleanup.png) |
+| The **disk map** shows how much space each category occupies. | **Cleanup** lists individual candidates and explains the checks they passed. |
+| [![Docker image protected by a linked container](docs/images/docker-image.png)](docs/images/docker-image.png) | [![Review of four permanent operations before confirmation](docs/images/review-plan.png)](docs/images/review-plan.png) |
+| **Docker image details** show why a linked container blocks removal. | **Plan review** separates permanent actions from quarantine and estimates the space you can recover. |
 
 ## Panel integration
 
@@ -33,3 +61,9 @@ python3 wizard_test.py
 ```
 
 The build generates diskpeek/index.html and dist/diskpeek.zip. Tests use synthetic data and a local HTTP server. Set CHROMIUM to override the browser executable. The migration test update16.py expects DISKPEEK_PREVIOUS to point to a separate directory containing the previous diskpeek.zip.
+
+## Support DiskPeek
+
+If DiskPeek helped you track down a full disk or avoid deleting something important, you can [☕ **buy me a coffee**](https://buycoffee.to/lipskus). All features are available without a donation.
+
+[Sailman IT Studio](https://github.com/Lipskus) · [Mozilla Public License 2.0](LICENSE)

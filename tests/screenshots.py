@@ -17,7 +17,7 @@ with services.open('a') as source:
 def docker():
  rows=[('demo/web:current',1,620),('demo/web:previous',0,470),('Untagged',0,281),('redis:7',1,93)]
  images=[dict(fullId='sha256:'+str(i)*64,refs=refs,name=name,digest=[],id=str(i)*12,size=mb*2**20,shared=64*2**20,unique=(mb-64)*2**20,status='In use' if refs else 'Unreferenced') for i,(name,refs,mb) in enumerate(rows,1)]
- return dict(images=images,layers=1400*2**20,ts=time.time(),containers=[],cache=[],volumes=[],projects=[])
+ return dict(images=images,layers=1350*2**20,ts=time.time(),containers=[dict(name='demo-web',imageKey=images[0]['fullId'],info=images[0]['name'],id='d4a3521140bf',status='running',project='—',size=0),dict(name='demo-redis',imageKey=images[-1]['fullId'],info=images[-1]['name'],id='ae52f7261cb9',status='running',project='—',size=0)],cache=[],volumes=[],projects=[])
 def remove_image(key):
  raise AssertionError('No deletion in screenshot fixtures')
 """)
@@ -30,7 +30,7 @@ def route(request):
  if 's=updates' in request.request.url:
   request.fulfill(json=dict(ok=True,data=dict(current=version,mode='notify',enabled=False,available=prompt,latest=future if prompt else version,checked=int(time.time()))))
   return
- if overview and request.request.resource_type=='document':
+ if request.request.resource_type=='document':
   resp=request.fetch()
   return request.fulfill(response=resp,body=resp.text().replace('<body style="background:#edf1f5">','<body><div class="layui-layer"><div class="layui-layer-title">DiskPeek</div><button class="layui-layer-close"></button>')+'</div>')
  response=request.fetch()
@@ -76,7 +76,7 @@ def click(label):
  page.get_by_text(label,exact=True).first.click()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or None)
- page=b.new_page(viewport=dict(width=1420,height=1000),locale='en-GB',timezone_id='UTC')
+ page=b.new_page(viewport=dict(width=1400,height=800),locale='en-GB',timezone_id='UTC')
  page.set_default_timeout(8000)
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.route('**/plugin?**',route)
@@ -88,10 +88,14 @@ with sync_playwright() as pw:
  page.locator('.lastRC').wait_for()
  capture('overview')
  overview=False
- page.unroute('http://127.0.0.1:%s/'%srv.server_port,route)
- page.set_viewport_size(dict(width=1420,height=1000))
+
+ page.set_viewport_size(dict(width=1400,height=800))
  page.reload()
  page.locator('.cards15 button').first.wait_for()
+ nav('areas')
+ page.locator('.sub button').filter(has_text='Docker').first.click()
+ page.get_by_text('demo/web:current',exact=True).first.wait_for()
+ capture('analyzer-docker')
  nav('plan')
  page.get_by_text('Add standard items').first.click()
  capture('cleanup')

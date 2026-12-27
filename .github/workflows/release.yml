@@ -1,7 +1,7 @@
 name: Publish DiskPeek
 on:
   push:
-    branches: [main, 'release/1.0.0-rc.2']
+    branches: [main]
     paths: [dist/diskpeek.zip, .github/workflows/release.yml]
   workflow_dispatch:
 permissions:
@@ -9,7 +9,7 @@ permissions:
 concurrency: diskpeek-release
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.0.0-rc.2'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +36,9 @@ jobs:
           previous=$(git describe --tags --match 'v[0-9]*' --exclude '*-rc.*' --abbrev=0 HEAD^)
           git show "$previous:dist/diskpeek.zip" > tests/previous/diskpeek.zip
           python tests/run.py
+          mkdir -p tests/fromrc2
+          git show v1.0.0-rc.2:dist/diskpeek.zip > tests/fromrc2/diskpeek.zip
+          DISKPEEK_PREVIOUS=fromrc2 python tests/run.py update16.py upgrade27.py
       - name: Validate version and archive
         run: |
           set -eu
@@ -68,3 +71,6 @@ jobs:
           gh release download "v$VERSION" -D "$RUNNER_TEMP/check-release"
           cmp dist/diskpeek.zip "$RUNNER_TEMP/check-release/diskpeek.zip"
           cmp dist/SHA256SUMS "$RUNNER_TEMP/check-release/SHA256SUMS"
+          if [[ "$rc" == false ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "v$VERSION"
+          fi

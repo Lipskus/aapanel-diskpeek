@@ -1,6 +1,6 @@
-# DiskPeek 1.0 RC4 gallery
+# DiskPeek 1.0.0 gallery
 
-Captured from the packaged interface in Chromium with synthetic data. The host theme controls the plugin appearance. The update prompt simulates stable 1.0.0.
+Captured from the packaged interface in Chromium with synthetic data. The host theme controls the plugin appearance. The update prompt simulates a future 1.1.0 release.
 
 [User guide](guide.md) · [Recovery](recovery.md)
 
@@ -19,6 +19,14 @@ Compare the largest storage categories. The area of a block reflects its share o
 | Light | Dark |
 | --- | --- |
 | [![Disk map in light mode](images/disk-map-light.png)](images/disk-map-light.png) | [![Disk map in dark mode](images/disk-map-dark.png)](images/disk-map-dark.png) |
+
+## Docker analyzer
+
+Inspect references, shared storage and unreferenced images before selecting items for review.
+
+| Light | Dark |
+| --- | --- |
+| [![Docker analyzer in light mode](images/analyzer-docker-light.png)](images/analyzer-docker-light.png) | [![Docker analyzer in dark mode](images/analyzer-docker-dark.png)](images/analyzer-docker-dark.png) |
 
 ## Cleanup
 

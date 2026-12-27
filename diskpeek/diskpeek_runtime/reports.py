@@ -1,4 +1,4 @@
-"""DiskPeek 0.19.0 · shared sanitised export model."""
+"""DiskPeek · shared sanitised export model."""
 import json,csv,io,os,re,time
 PREFIXES=sorted(('/var/lib/apt/lists','/var/cache/apt/archives','/var/lib/docker','/var/lib/containerd','/var/lib/mysql','/var/lib/postgresql','/var/lib/systemd/coredump','/var/log/journal','/var/log/nginx','/var/log','/var/tmp','/var/cache/nginx','/var/cache','/var/crash','/var/lib','/www/server/panel/data','/www/server/panel/logs','/www/server/panel','/www/server/php','/www/server/nginx','/www/server/data','/www/server','/www/wwwlogs','/www/wwwroot','/www/backup/site','/www/backup','/www','/usr/lib/modules','/usr/src','/var','/usr','/tmp','/lib','/etc','/boot','/opt','/home','/root','/swapfile','/swap.img','/swap'),key=len,reverse=True)
 def stamp(t):return time.strftime('%Y-%m-%d %H:%M UTC',time.gmtime(t))
@@ -8,6 +8,7 @@ def size(n):
         if abs(n)<1024 or u=='TiB':return ('%.2f '%n if u!='B' else '%d '%n)+u
         n/=1024
 def make(e,j,a):
+    with open(os.path.join(e.HERE,'..','info.json'), encoding='utf-8') as source:release=json.load(source)['versions']
     policy=e.wizard.retention(a)
     mode=a('privacy','smart')
     if mode not in ('anon','smart','full') or (mode=='full' and a('consent')!='LOCAL'):raise ValueError('Confirm full path export.')
@@ -28,7 +29,7 @@ def make(e,j,a):
                 ext=os.path.splitext(part)[1].lower()
                 parts.append(v+(ext if ext in ('.gz','.log','.deb','.zip','.journal','.xz','.tar','.zst','.sql','.img','.whl','.part','.db','.ibd','.bin','.bak','.pyc') else ''))
         return prefix+'/'+ '/'.join(parts)
-    data=dict(version='0.19.0',utc=stamp(j['created']),privacy=mode,root=mask(j['root'],1),mode=j['mode'],state=j['state'],count=j['count'],dirs=j['dirs'],skipped=j['skipped'],errors=j['errors'],bytes=j['bytes'],free=j['disk']['free'],categories=j['categories'],areas=[],directories=[],files=[],changes={},notes=[],exclusions=len(j.get('exclusions',[])))
+    data=dict(version=release,utc=stamp(j['created']),privacy=mode,root=mask(j['root'],1),mode=j['mode'],state=j['state'],count=j['count'],dirs=j['dirs'],skipped=j['skipped'],errors=j['errors'],bytes=j['bytes'],free=j['disk']['free'],categories=j['categories'],areas=[],directories=[],files=[],changes={},notes=[],exclusions=len(j.get('exclusions',[])))
     notes=data['notes']
     with e.c.database(e.p(j['id']+'.db')) as db:
         def entry(r):
@@ -77,13 +78,13 @@ def make(e,j,a):
             clean['groups'].append(dict(name=e.wizard.LABELS[k],mode=section,count=len(rows),bytes=None if any(r.get("otherDisk") or r.get("image") and r.get("unique") is None for r in rows) else amount,examples=[mask(r['path'],r['key']) if not r.get('image') else (r['path'] if mode=='full' else 'Image '+str(num+1)) for num,r in enumerate(rows[:5])]))
         if j['root']=='/':notes.append(e.areas.packages())
         if not files and not imgs:notes.append('No eligible items in scope under current rules.')
-    elif (j.get('survey') or {}).get('revision')!=14:notes.append('Run a full scan in 0.19.')
+    elif (j.get('survey') or {}).get('revision')!=14:notes.append('Run a full scan.')
     else:notes.append('Cleanup checks unavailable for this scan or task in progress.')
     notes.append('Areas and categories overlap. Do not add them. Age and size alone do not prove data is redundant.')
     notes.append('Skips include links, mounts, exclusions and plugin data. Quarantine frees 0 B.')
     if mode=='full':notes.insert(0,'This local report contains names and paths. Review before sharing.')
     title={'smart':'smart','anon':'anonymous','full':'full local'}[mode]
-    md=['# DiskPeek 0.19.0 · report '+title,'',data['utc'],'','Scan: '+j['state']+' · '+j['mode']+' · '+data['root'],'Files: {count} · directories: {dirs} · skipped: {skipped} · errors: {errors}'.format(**j),'Accounted: '+size(j['bytes'])+' · wolne: '+size(data['free']),'','## Cleanup · '+clean['checked'],'','- Standard · '+size(clean['safe']),'- Requires review · '+size(clean['advanced']),'- Quarantine: '+size(clean['hold'])+' · recovery 0 B']
+    md=['# DiskPeek '+release+' · report '+title,'',data['utc'],'','Scan: '+j['state']+' · '+j['mode']+' · '+data['root'],'Files: {count} · directories: {dirs} · skipped: {skipped} · errors: {errors}'.format(**j),'Accounted: '+size(j['bytes'])+' · free: '+size(data['free']),'','## Cleanup · '+clean['checked'],'','- Standard · '+size(clean['safe']),'- Requires review · '+size(clean['advanced']),'- Quarantine: '+size(clean['hold'])+' · recovery 0 B']
     if clean.get('summary'):
         m=clean['summary']
         md+=['- Scanned files: '+size(m['detected']),'- Outside direct file deletion: '+size(m['protectedFiles']),'- Separate Docker estimate (included in review): '+size(m['dockerEstimate'])]

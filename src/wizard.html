@@ -62,7 +62,7 @@
 <section class="aside10"><button class="back15" v-if="w.step===2" @click="w.pane=false;w.reveal()">← Categories · Selected ({{w.sel.length}})</button>
 <template v-if="w.step===1">
 <h2><Ico n="ShieldCheck"/>{{w.adv?'Analysis scope':'Safety rules'}}</h2>
-<div class="soft10"><b>{{boot.host}} · {{job.root}}</b><div class="meter" style="margin:12px 0"><b :style="{width:usage+'%'}"></b></div><div class="row">{{bytes(disk.used)}} used<em></em><b>{{bytes(disk.free)}} wolne</b></div></div>
+<div class="soft10"><b>{{boot.host}} · {{job.root}}</b><div class="meter" style="margin:12px 0"><b :style="{width:usage+'%'}"></b></div><div class="row">{{bytes(disk.used)}} used<em></em><b>{{bytes(disk.free)}} {{tr('Free')}}</b></div></div>
 <div v-if="w.adv" class="soft10 policy12"><h3>Retention for this analysis</h3>
 <label v-for="[key,title] in [['days','Log archives'],['journalDays','Journal'],['backupDays','Website backup age'],['keep','Keep per series']]">{{title}}<select :aria-label="title" v-model.number="w.policy[key]" :disabled="w.loading" @change="w.analyze(true,true)"><option v-for="n in key==='keep'?[1,3,5,10]:w.periods" :value="n">{{n}}{{key==='keep'?'':' days'}}</option></select></label>
 <small>Changes restart analysis. Rotation uses server profile retention.</small></div>

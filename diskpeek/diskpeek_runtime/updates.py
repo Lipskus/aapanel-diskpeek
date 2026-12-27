@@ -1,0 +1,222 @@
+"""Stable GitHub releases only. No user-supplied URLs or installer commands."""
+import ctypes
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+import zipfile
+
+ROOT = Path('/www/server/panel/plugin/diskpeek')
+CRON = Path('/etc/cron.d/diskpeek_updates')
+MARKER = '# DiskPeek updates v1'
+REPO = 'Lipskus/aapanel-diskpeek'
+API = 'https://api.github.com/repos/' + REPO + '/releases/latest'
+LIMIT = 8 * 1024 * 1024
+BASE = Path(__file__).resolve().parents[1]
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def version(value):
+    require(isinstance(value, str) and re.fullmatch(r'(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}', value, re.ASCII), 'Invalid release version.')
+    return tuple(map(int, value.split('.')))
+
+
+def installed():
+    return json.loads((BASE / 'info.json').read_text())['versions']
+
+
+def enabled():
+    return (not CRON.is_symlink() and CRON.is_file()
+            and CRON.read_bytes().startswith((MARKER + '\n').encode()))
+
+
+def trusted():
+    require(BASE == ROOT and os.geteuid() == 0, 'Standard aaPanel installation and root access required.')
+    for path in [ROOT, *ROOT.parents, ROOT / 'diskpeek_runtime', *ROOT.glob('diskpeek_runtime/*.py')]:
+        st = path.lstat()
+        require(st.st_uid == 0 and not st.st_mode & 0o022 and not path.is_symlink(),
+                'Untrusted plugin path or permissions. Use manual installation.')
+
+
+def schedule(on):
+    if os.path.lexists(CRON):
+        require(enabled(), 'Update timer conflict. No files changed.')
+        if not on:
+            CRON.unlink()
+        return
+    if not on:
+        return
+    trusted()
+    exe = next((p for p in ['/www/server/panel/pyenv/bin/python3', '/usr/bin/python3'] if os.access(p, os.X_OK)), None)
+    require(exe and CRON.parent.is_dir() and any(os.path.exists(p) for p in ['/usr/sbin/cron', '/usr/sbin/crond']),
+            'Cron and Python 3 are required for automatic updates.')
+    worker = str(ROOT / 'diskpeek_runtime/engine.py')
+    fd, tmp = tempfile.mkstemp(dir=str(CRON.parent), prefix='.dp-updates-')
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(MARKER + '\n17 4 * * * root test -f ' + worker + ' && ' + exe + ' -I -B ' + worker + ' update\n')
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, CRON)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+class AssetRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        url = urllib.parse.urlsplit(newurl)
+        require(url.scheme == 'https' and url.netloc in ('release-assets.githubusercontent.com', 'objects.githubusercontent.com'),
+                'Unexpected release redirect.')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch(url, limit):
+    req = urllib.request.Request(url, headers={'User-Agent': 'DiskPeek-updater', 'Accept': 'application/json' if url == API else 'application/octet-stream'})
+    with urllib.request.build_opener(AssetRedirect()).open(req, timeout=7) as response:
+        data = response.read(limit + 1)
+    require(0 < len(data) <= limit, 'Invalid release size.')
+    return data
+
+
+def latest():
+    release = json.loads(fetch(API, 512 * 1024))
+    tag = release['tag_name']
+    require(not release['draft'] and not release['prerelease'] and tag.startswith('v'), 'Stable release required.')
+    version(tag[1:])
+    url = 'https://github.com/' + REPO + '/releases/download/' + tag + '/diskpeek.zip'
+    assets = [a for a in release['assets'] if a['name'] == 'diskpeek.zip']
+    require(len(assets) == 1 and assets[0]['browser_download_url'] == url and assets[0]['state'] == 'uploaded',
+            'Missing or unexpected GitHub asset.')
+    digest = assets[0].get('digest') or ''
+    require(re.fullmatch('sha256:[0-9a-f]{64}', digest), 'GitHub did not provide a SHA-256 digest.')
+    return tag[1:], url, digest[7:]
+
+
+def stage(data, digest, target, dest):
+    require(hashlib.sha256(data).hexdigest() == digest, 'ZIP checksum mismatch.')
+    seen = set()
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        files = archive.infolist()
+        require(len(files) <= 128 and sum(f.file_size for f in files) <= 24 * 1024 * 1024, 'Archive exceeds limits.')
+        for item in files:
+            name = item.filename
+            require(name not in seen and re.fullmatch(r'diskpeek/(?:diskpeek_main\.py|info\.json|index\.html|install\.sh|icon\.png|LICENSES\.txt|diskpeek_runtime/[a-z_][a-z_0-9]*\.py)', name)
+                    and stat.S_ISREG(item.external_attr >> 16), 'Invalid archive entry.')
+            seen.add(name)
+            content = archive.read(item)
+            if name.endswith('.py'):
+                compile(content, name, 'exec')
+            path = dest / name
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_bytes(content)
+            path.chmod(0o755 if name.endswith('.sh') else 0o644)
+    plugin = dest / 'diskpeek'
+    for name in ('diskpeek_main.py', 'info.json', 'index.html', 'install.sh', 'icon.png', 'diskpeek_runtime/engine.py', 'diskpeek_runtime/updates.py'):
+        require((plugin / name).is_file() and (plugin / name).stat().st_size, 'Incomplete package.')
+    info = json.loads((plugin / 'info.json').read_text())
+    require(info['name'] == 'diskpeek' and info['versions'] == target, 'Package version mismatch.')
+    return plugin
+
+
+def smoke(plugin):
+    exe = sys.executable if os.path.basename(sys.executable).startswith('python') else '/www/server/panel/pyenv/bin/python3'
+    subprocess.run([exe, '-I', '-B', '-c', "import runpy;runpy.run_path('diskpeek_main.py');runpy.run_path('diskpeek_runtime/engine.py')"],
+                   cwd=str(plugin), timeout=5, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def exchange(a, b):
+    rename = getattr(ctypes.CDLL(None, use_errno=True), 'renameat2', None)
+    require(rename is not None and rename(-100, os.fsencode(a), -100, os.fsencode(b), 2) == 0,
+            'Atomic directory exchange unavailable. Use manual installation.')
+
+
+def deploy(e, target, url, digest, auto):
+    trusted()
+    current = installed()
+    require(version(target) > version(current), 'Only newer versions can be installed.')
+    data = fetch(url, LIMIT)
+    work = Path(tempfile.mkdtemp(dir=str(ROOT.parent), prefix='.diskpeek-backup-' + current + '-'))
+    cleanup = True
+    try:
+        new = stage(data, digest, target, work)
+        for folder in (new, new / 'diskpeek_runtime'):
+            folder.chmod(stat.S_IMODE((ROOT / folder.relative_to(new)).stat().st_mode))
+        smoke(new)
+        with e.c.lock(e.p('api.lock'), False), e.c.lock(e.p('scan.lock'), False), e.c.lock(e.p('execution.lock'), False):
+            require(not auto or enabled(), 'Automatic updates disabled.')
+            require(installed() == current, 'Version changed. Check again.')
+            require(not any(j['state'] in e.ACTIVE for j in e.jobs()) and
+                    (e.c.read(e.p('execution.json')) or {}).get('state') not in ('running', 'queued'),
+                    'Scan or cleanup active. Try again later.')
+            # Retain the old directory if the reverse exchange itself fails.
+            exchange(ROOT, new)
+            cleanup = False
+            try:
+                smoke(ROOT)
+                require(installed() == target, 'Installed version mismatch.')
+            except Exception:
+                exchange(ROOT, new)
+                cleanup = True
+                raise ValueError('Startup check failed. Previous version restored.')
+            # Keep the previous installation in the private staging folder.
+            return str(new)
+    finally:
+        if cleanup:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def status(e):
+    result = e.c.read(e.p('updates.json')) or {}
+    result.update(enabled=enabled(), current=installed())
+    result['available'] = bool(result.get('latest') and version(result['latest']) > version(result['current']))
+    return result
+
+
+def handle(e, action, requested=''):
+    if action == 'status':
+        return status(e)
+    if action in ('enable', 'disable'):
+        with e.c.lock(e.p('api.lock')):
+            schedule(action == 'enable')
+        return status(e)
+    require(action in ('check', 'install', 'daily'), 'Unknown update action.')
+    with e.c.lock(e.p('update.lock'), False):
+        result = e.c.read(e.p('updates.json')) or {}
+        result.update(checked=int(time.time()), error='', latest='')
+        try:
+            target, url, digest = latest()
+            result['latest'] = target
+            if action == 'install':
+                require(target == requested, 'Release changed. Review the new version.')
+            if action != 'check' and version(target) > version(installed()):
+                result['backup'] = deploy(e, target, url, digest, action == 'daily')
+                result['updated'] = int(time.time())
+        except BlockingIOError:
+            result['error'] = 'DiskPeek is busy. Try again later.'
+        except ValueError as exc:
+            result['error'] = str(exc)[:160]
+        except Exception:
+            result['error'] = 'Update failed. Check GitHub access, package and permissions.'
+        e.c.write(e.p('updates.json'), result)
+        return status(e)
+
+
+def daily(e):
+    if enabled() and os.path.isdir(e.DATA):
+        st = os.lstat(e.DATA)
+        if stat.S_ISDIR(st.st_mode) and st.st_uid == 0 and not st.st_mode & 0o077:
+            handle(e, 'daily')

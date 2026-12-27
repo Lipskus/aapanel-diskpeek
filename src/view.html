@@ -1,5 +1,5 @@
 <div class="dp" :lang="locale" :dir="direction" :class="{dark,attached,maximized}" @keydown.esc="w.preview?w.preview=null:moreMenu?moreMenu=false:ux.dialog?ux.dialog='':modal?modal='':tab==='wizard'&&w.pane?(w.pane=false,w.reveal()):closeDetail()">
-<header><div class="brand"><i></i>DiskPeek</div><small>0.19.0</small><span class="muted hide">Sailman IT Studio</span><em></em>
+<header><div class="brand"><i></i>DiskPeek</div><small>0.20.0</small><span class="muted hide">Sailman IT Studio</span><em></em>
 <button v-if="ready&&!active" :disabled="reportBusy" @click="preview"><Ico n="Download"/>{{tr(reportBusy?'Preparing…':'Export')}}</button>
 <button class="green" :disabled="active||!boot.roots.length" @click="modal='scan'"><Ico n="Scan"/>{{tr(active?tr('Scanning'):tr('Scan'))}}</button>
 <button class="icon" :title="attached&&maximized?'Restore size':'Maximize'" @click="expand"><Ico :n="attached&&maximized?'Minimize2':'Expand'"/></button><button class="icon close" v-if="attached" title="Close DiskPeek" aria-label="Close DiskPeek" @click="close"><Ico n="X"/></button></header>
@@ -187,8 +187,38 @@
 <section class="side"><h2><Ico n="FileSearch"/>Compare contents</h2><p>Same size does not imply identical content. Confirm to compare SHA-256 for one group up to 512 MiB.</p>
 <template v-if="ux.group"><button class="green full" @click="ux.ask('verify')" :disabled="ux.busy||ux.group.size*ux.group.files.length>536870912">Compare {{bytes(ux.group.size*ux.group.files.length)}}</button><template v-if="ux.verified"><p v-if="!ux.verified.length">No identical files.</p><div v-for="(arr,i) in ux.verified"><b class="accent">Comparison only · keep at least one copy. Hard links free space only after the last reference is removed. Group {{i+1}}</b><p class="break" v-for="r in arr">{{r.path}}</p></div></template><template v-else><p class="break" v-for="r in ux.group.files">{{r.path}}</p></template></template></section></div>
 <template v-if="tab==='settings'&&ux.o">
-<div class="sub row"><button v-for="name in ['General','Schedules','Rules','Exclusions','Notifications']" :class="{sel:ux.section===name}" @click="ux.section=name">{{tr(name)}}</button><button v-if="w.current" @click="go('rules')">Protection and deferrals</button></div><div class="warn row" v-if="ux.dirty">Unsaved changes<em></em><button @click="ux.discard">Discard</button></div>
-<div class="split details sitegrid"><section class="config"><h2><Ico n="Settings"/>{{tr(ux.section)}}<em></em><small>DiskPeek 0.19.0</small></h2>
+<div class="sub row"><button v-for="name in ['General','Schedules','Rules','Exclusions','Notifications','About DiskPeek']" :class="{sel:ux.section===name}" @click="ux.section=name">{{tr(name)}}</button><button v-if="w.current" @click="go('rules')">Protection and deferrals</button></div><div class="warn row" v-if="ux.dirty">Unsaved changes<em></em><button @click="ux.discard">Discard</button></div>
+<div v-if="ux.section==='About DiskPeek'" class="split details sitegrid about20">
+<section>
+<h2><Ico n="RefreshCw"/>{{tr('Updates')}}<em></em><small>DiskPeek {{up.data?.current||'0.20.0'}}</small></h2>
+<div class="auto20"><div><strong>{{tr('Automatic updates')}}</strong><p>Install stable releases from GitHub daily at 04:17 server time. Requires cron. Scans and cleanup take priority.</p></div>
+<input type="checkbox" role="switch" :aria-label="tr('Automatic updates')" :checked="!!up.data?.enabled" :disabled="!up.data||!!up.busy" @change="up.toggle"></div>
+<div class="facts" v-if="up.data">
+<div>{{tr('Last checked')}}<b>{{date(up.data.checked)}}</b></div>
+<div v-if="up.data.latest">{{tr('Latest release')}}<b>v{{up.data.latest}}</b></div>
+<div v-if="up.data.updated">Last installed<b>{{date(up.data.updated)}}</b></div>
+</div>
+<div aria-live="polite">
+<p v-if="up.busy">{{up.busy==='install'?'Verifying and installing…':'Please wait…'}}</p>
+<p v-else-if="up.error||up.data?.error" class="warn">{{up.error||up.data.error}}</p>
+<p v-else-if="up.data?.current&&up.data.current!=='0.20.0'" class="accent">Updated. Close and reopen DiskPeek to load the new version.</p>
+<p v-else-if="up.data?.latest" class="accent">{{up.data.available?'Update available':tr('Up to date')}}</p>
+</div>
+<div class="row wrap">
+<button :disabled="!!up.busy" @click="up.run('check')"><Ico n="RefreshCw"/>{{tr('Check for updates')}}</button>
+<button v-if="up.data?.available" class="green" :disabled="!!up.busy||active||ux.running||ux.dirty" @click="up.install"><Ico n="Download"/>{{tr('Install update')}} · {{up.data.latest}}</button>
+</div>
+<p>When off, DiskPeek contacts GitHub only when you check or install manually. Update settings take effect immediately.</p>
+<details v-if="up.data?.backup"><summary>Previous installation</summary><code>{{up.data.backup}}</code></details>
+</section>
+<section>
+<h2><Ico n="Info"/>{{tr('About DiskPeek')}}</h2>
+<div class="row"><div class="brand"><i></i>DiskPeek</div><small>0.20.0</small></div>
+<p>Sailman IT Studio · MPL 2.0</p>
+<a v-for="[title,url] in up.links" :href="url" target="_blank" rel="noopener noreferrer" :class="{coffee20:title==='Buy me a coffee'}"><span>{{title==='Buy me a coffee'?'☕ ':''}}{{tr(title)}}</span><Ico n="ArrowRight"/></a>
+</section>
+</div>
+<div v-else class="split details sitegrid"><section class="config"><h2><Ico n="Settings"/>{{tr(ux.section)}}<em></em><small>DiskPeek 0.20.0</small></h2>
 <template v-if="ux.section==='General'">
 <details class="soft10 details14"><summary>Index diagnostics and repair</summary><button :disabled="w.healthBusy" @click="w.diagnose()">Check SQLite indexes</button>
 <p>{{w.healthMsg}}</p><template v-if="w.health"><p v-for="r in w.health.rows">{{r.id.slice(0,10)}} · {{r.status}}</p>
@@ -234,7 +264,7 @@
 
 <div v-if="attached&&!maximized" class="grip" title="Resize" @pointerdown="resize"></div>
 <div class="shade" v-if="modal&&modal!=='sample'" @click.self="modal=''"><section class="dialog"><h2>{{modal!=='report'?'New scan':'Report preview'}}<em></em><button class="icon" @click="modal=''"><Ico n="X"/></button></h2>
-<p v-if="w.sel.length&&['scan','sub'].includes(modal)" class="warn">A new scan clears your selection ({{w.sel.length}}). No plan will run.</p><template v-if="modal==='sub'"><p class="path">{{detail.item.path}}</p><p>Full directory scan without separate mounts or links. The last full result and pinned baseline are retained.</p><button class="green full" :disabled="busy" @click="start('full',detail.item.id)">Start directory scan</button></template><template v-else-if="modal==='scan'"><p>{{tr('Scan scope')}}</p><select class="full" v-model="scope"><option v-for="r in boot.roots" :value="r.path">{{r.path}} · {{bytes(r.free)}} wolne</option></select>
+<p v-if="w.sel.length&&['scan','sub'].includes(modal)" class="warn">A new scan clears your selection ({{w.sel.length}}). No plan will run.</p><template v-if="modal==='sub'"><p class="path">{{detail.item.path}}</p><p>Full directory scan without separate mounts or links. The last full result and pinned baseline are retained.</p><button class="green full" :disabled="busy" @click="start('full',detail.item.id)">Start directory scan</button></template><template v-else-if="modal==='scan'"><p>{{tr('Scan scope')}}</p><select class="full" v-model="scope"><option v-for="r in boot.roots" :value="r.path">{{r.path}} · {{bytes(r.free)}} {{tr('Free')}}</option></select>
 <p>Metadata only. Low priority. Skips symlinks, separate mounts, virtual directories and DiskPeek data.</p>
 <p>Last valid full scan retained. Index limit {{ux.data.options.budget||250}} MiB. The pinned baseline remains available.</p>
 <button v-if="boot.emergency" class="full" :disabled="busy" @click="start('quick')">Quick · up to 15 s, 3 directory levels</button><button class="green full" :disabled="busy||boot.emergency" @click="start('full')">{{tr('Start full scan')}}</button></template>

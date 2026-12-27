@@ -1,6 +1,6 @@
 <div v-if="tab==='areas'" class="w10">
 <div class="row sub wrap"><b>16 areas</b><em></em><button @click="preview" :disabled="reportBusy"><Ico n="Download"/>Export for analysis</button></div>
-<div v-if="!job.areas" class="info10">A successful full scan in 0.19 is required.<button @click="modal='scan'">{{tr('New scan')}}</button></div>
+<div v-if="!job.areas" class="info10">A successful full scan is required.<button @click="modal='scan'">{{tr('New scan')}}</button></div>
 <div v-else class="panels10">
 <section><h2><Ico n="Layers"/>What uses space?<em></em><small>{{date(job.created)}}</small></h2>
 <p>Data size at scan time. Files over 30 days old may still be needed. Expand details to review reasons and next steps.</p>

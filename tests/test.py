@@ -33,7 +33,7 @@ class H(BaseHTTPRequestHandler):
  def do_POST(self):
   k=urllib.parse.parse_qs(self.path.split('?')[1])['s'][0]
   a=dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers['content-length'])).decode()))
-  if k not in ('bootstrap','browse','details','sites','compare','diagnostics','docker_stats','operations','report','start_scan','cancel_job','job_status') or self.headers.get('X-DiskPeek')!='1':
+  if k not in ('bootstrap','browse','details','sites','compare','diagnostics','docker_stats','operations','report','updates','start_scan','cancel_job','job_status') or self.headers.get('X-DiskPeek')!='1':
    self.send_error(403);return
   r=getattr(plugin,k)(types.SimpleNamespace(**a))
   self.send_response(200);self.send_header('Content-type','application/json');self.end_headers();self.wfile.write(json.dumps(r).encode())

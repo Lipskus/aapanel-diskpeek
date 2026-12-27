@@ -46,7 +46,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
    local=local===true
    if(local&&!window.confirm('This local report exposes image names and full IDs, dates, detected apps and container names. Keep it private. Continue?'))return
    const selected=new Set(w.sel), stats=w.stats, safe=new Set(w.groups.filter(g=>g.safe).map(g=>g.id))
-   const doc={version:'0.19.0',utc:new Date().toISOString(),scanUTC:new Date(job.value.created*1000).toISOString(),mode:'unified',policy:{...w.policy},
+   const doc={version:'0.20.0',utc:new Date().toISOString(),scanUTC:new Date(job.value.created*1000).toISOString(),mode:'unified',policy:{...w.policy},
     fileCounts:w.fileCounts,privacy:local?'local-docker':'anonymous',checked:w.checked,candidates:w.candidates,skipped:w.skipped,reasons:w.reasons,summary:w.summary,selectedBytes:w.estimate,
     docker:{inventory:local?w.catalog:undefined,images:stats.images,unused:stats.unused,stopped:stats.stopped,buildBytes:stats.buildBytes,blocked:(stats.blockedImages||[]).map((r,i)=>({id:i+1,reason:r.why,size:r.size}))},
     growth:(stats.growth||[]).map(({id,delta,seconds})=>({id,delta,seconds})),
@@ -254,7 +254,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
   resume(){if(!w.task){go('progress');return}w.adv=true;w.runId=w.task.id;w.move(ux.running?4:5)},
   report(){
    const t=w.task
-   const text=['DiskPeek 0.19 · '+t.id,'Result: '+ux.states[t.state],'Free before: '+bytes(t.before),'Free after: '+bytes(t.after),'Change: '+w.measure(w.delta),'Estimated recovery: '+bytes(w.sum(t.steps)),...t.steps.map((r,i)=>'Object '+(i+1)+' · '+r.label+' · '+r.action+' · '+r.status+' · size '+bytes(r.size)+' · estimate '+(r.otherDisk||r.service||r.image&&r.unique==null?'unknown':bytes(r.estimate)))].join('\n')
+   const text=['DiskPeek 0.20.0 · '+t.id,'Result: '+ux.states[t.state],'Free before: '+bytes(t.before),'Free after: '+bytes(t.after),'Change: '+w.measure(w.delta),'Estimated recovery: '+bytes(w.sum(t.steps)),...t.steps.map((r,i)=>'Object '+(i+1)+' · '+r.label+' · '+r.action+' · '+r.status+' · size '+bytes(r.size)+' · estimate '+(r.otherDisk||r.service||r.image&&r.unique==null?'unknown':bytes(r.estimate)))].join('\n')
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download='DiskPeek-'+t.id.slice(0,8)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
   }
  })

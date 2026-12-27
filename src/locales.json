@@ -101,7 +101,18 @@
     "System reserve": "System reserve",
     "Inode usage": "Inode usage",
     "First measurement in period": "First measurement in period",
-    "Checking potential savings": "Checking potential savings"
+    "Checking potential savings": "Checking potential savings",
+    "About DiskPeek": "About DiskPeek",
+    "Updates": "Updates",
+    "Automatic updates": "Automatic updates",
+    "Check for updates": "Check for updates",
+    "Install update": "Install update",
+    "Last checked": "Last checked",
+    "Latest release": "Latest release",
+    "Up to date": "Up to date",
+    "Release notes": "Release notes",
+    "Report a bug": "Report a bug",
+    "Buy me a coffee": "Buy me a coffee"
   },
   "de": {
     "Overview": "Übersicht",
@@ -205,7 +216,18 @@
     "System reserve": "Systemreserve",
     "Inode usage": "Inode-Nutzung",
     "First measurement in period": "Erste Messung im Zeitraum",
-    "Checking potential savings": "Einsparpotenzial wird geprüft"
+    "Checking potential savings": "Einsparpotenzial wird geprüft",
+    "About DiskPeek": "Über DiskPeek",
+    "Updates": "Updates",
+    "Automatic updates": "Automatische Updates",
+    "Check for updates": "Nach Updates suchen",
+    "Install update": "Update installieren",
+    "Last checked": "Letzte Prüfung",
+    "Latest release": "Neueste Version",
+    "Up to date": "Aktuell",
+    "Release notes": "Versionshinweise",
+    "Report a bug": "Fehler melden",
+    "Buy me a coffee": "Spendiere mir einen Kaffee"
   },
   "fra": {
     "Overview": "Aperçu",
@@ -309,7 +331,18 @@
     "System reserve": "Réserve système",
     "Inode usage": "Inodes utilisés",
     "First measurement in period": "Première mesure de la période",
-    "Checking potential savings": "Calcul du gain potentiel"
+    "Checking potential savings": "Calcul du gain potentiel",
+    "About DiskPeek": "À propos de DiskPeek",
+    "Updates": "Mises à jour",
+    "Automatic updates": "Mises à jour automatiques",
+    "Check for updates": "Rechercher des mises à jour",
+    "Install update": "Installer la mise à jour",
+    "Last checked": "Dernière vérification",
+    "Latest release": "Dernière version",
+    "Up to date": "À jour",
+    "Release notes": "Notes de version",
+    "Report a bug": "Signaler un bogue",
+    "Buy me a coffee": "Offrez-moi un café"
   },
   "spa": {
     "Overview": "Resumen",
@@ -413,7 +446,18 @@
     "System reserve": "Reserva del sistema",
     "Inode usage": "Uso de inodos",
     "First measurement in period": "Primera medición del periodo",
-    "Checking potential savings": "Calculando ahorro potencial"
+    "Checking potential savings": "Calculando ahorro potencial",
+    "About DiskPeek": "Acerca de DiskPeek",
+    "Updates": "Actualizaciones",
+    "Automatic updates": "Actualizaciones automáticas",
+    "Check for updates": "Buscar actualizaciones",
+    "Install update": "Instalar actualización",
+    "Last checked": "Última comprobación",
+    "Latest release": "Última versión",
+    "Up to date": "Al día",
+    "Release notes": "Notas de la versión",
+    "Report a bug": "Informar de un error",
+    "Buy me a coffee": "Invítame a un café"
   },
   "pt": {
     "Overview": "Visão geral",
@@ -517,7 +561,18 @@
     "System reserve": "Reserva do sistema",
     "Inode usage": "Uso de inodes",
     "First measurement in period": "Primeira medição do período",
-    "Checking potential savings": "A verificar espaço recuperável"
+    "Checking potential savings": "A verificar espaço recuperável",
+    "About DiskPeek": "Sobre o DiskPeek",
+    "Updates": "Atualizações",
+    "Automatic updates": "Atualizações automáticas",
+    "Check for updates": "Procurar atualizações",
+    "Install update": "Instalar atualização",
+    "Last checked": "Última verificação",
+    "Latest release": "Última versão",
+    "Up to date": "Atualizado",
+    "Release notes": "Notas da versão",
+    "Report a bug": "Comunicar erro",
+    "Buy me a coffee": "Ofereça-me um café"
   },
   "vie": {
     "Overview": "Tổng quan",
@@ -621,7 +676,18 @@
     "System reserve": "Dự trữ hệ thống",
     "Inode usage": "Sử dụng inode",
     "First measurement in period": "Lần đo đầu tiên trong kỳ",
-    "Checking potential savings": "Đang tính dung lượng có thể giải phóng"
+    "Checking potential savings": "Đang tính dung lượng có thể giải phóng",
+    "About DiskPeek": "Giới thiệu DiskPeek",
+    "Updates": "Cập nhật",
+    "Automatic updates": "Cập nhật tự động",
+    "Check for updates": "Kiểm tra cập nhật",
+    "Install update": "Cài đặt bản cập nhật",
+    "Last checked": "Lần kiểm tra cuối",
+    "Latest release": "Bản mới nhất",
+    "Up to date": "Đã cập nhật",
+    "Release notes": "Ghi chú phát hành",
+    "Report a bug": "Báo lỗi",
+    "Buy me a coffee": "Mời tôi một ly cà phê"
   },
   "ind": {
     "Overview": "Ringkasan",
@@ -725,7 +791,18 @@
     "System reserve": "Cadangan sistem",
     "Inode usage": "Penggunaan inode",
     "First measurement in period": "Pengukuran pertama dalam periode",
-    "Checking potential savings": "Memeriksa potensi penghematan"
+    "Checking potential savings": "Memeriksa potensi penghematan",
+    "About DiskPeek": "Tentang DiskPeek",
+    "Updates": "Pembaruan",
+    "Automatic updates": "Pembaruan otomatis",
+    "Check for updates": "Periksa pembaruan",
+    "Install update": "Pasang pembaruan",
+    "Last checked": "Terakhir diperiksa",
+    "Latest release": "Rilis terbaru",
+    "Up to date": "Sudah terbaru",
+    "Release notes": "Catatan rilis",
+    "Report a bug": "Laporkan masalah",
+    "Buy me a coffee": "Traktir saya kopi"
   },
   "ru": {
     "Overview": "Обзор",
@@ -829,7 +906,18 @@
     "System reserve": "Резерв системы",
     "Inode usage": "Использование inode",
     "First measurement in period": "Первый замер за период",
-    "Checking potential savings": "Расчёт возможной экономии"
+    "Checking potential savings": "Расчёт возможной экономии",
+    "About DiskPeek": "О DiskPeek",
+    "Updates": "Обновления",
+    "Automatic updates": "Автоматические обновления",
+    "Check for updates": "Проверить обновления",
+    "Install update": "Установить обновление",
+    "Last checked": "Последняя проверка",
+    "Latest release": "Последняя версия",
+    "Up to date": "Актуальная версия",
+    "Release notes": "Что нового",
+    "Report a bug": "Сообщить об ошибке",
+    "Buy me a coffee": "Угостить меня кофе"
   },
   "kor": {
     "Overview": "개요",
@@ -933,7 +1021,18 @@
     "System reserve": "시스템 예약",
     "Inode usage": "아이노드 사용률",
     "First measurement in period": "기간 내 첫 측정",
-    "Checking potential savings": "확보 가능한 공간 확인 중"
+    "Checking potential savings": "확보 가능한 공간 확인 중",
+    "About DiskPeek": "DiskPeek 정보",
+    "Updates": "업데이트",
+    "Automatic updates": "자동 업데이트",
+    "Check for updates": "업데이트 확인",
+    "Install update": "업데이트 설치",
+    "Last checked": "마지막 확인",
+    "Latest release": "최신 버전",
+    "Up to date": "최신 상태",
+    "Release notes": "릴리스 노트",
+    "Report a bug": "버그 신고",
+    "Buy me a coffee": "커피 한 잔 후원하기"
   },
   "uk": {
     "Overview": "Огляд",
@@ -1037,7 +1136,18 @@
     "System reserve": "Резерв системи",
     "Inode usage": "Використання inode",
     "First measurement in period": "Перший вимір за період",
-    "Checking potential savings": "Обчислення можливої економії"
+    "Checking potential savings": "Обчислення можливої економії",
+    "About DiskPeek": "Про DiskPeek",
+    "Updates": "Оновлення",
+    "Automatic updates": "Автоматичні оновлення",
+    "Check for updates": "Перевірити оновлення",
+    "Install update": "Встановити оновлення",
+    "Last checked": "Остання перевірка",
+    "Latest release": "Остання версія",
+    "Up to date": "Актуальна версія",
+    "Release notes": "Що нового",
+    "Report a bug": "Повідомити про помилку",
+    "Buy me a coffee": "Пригостити мене кавою"
   },
   "it": {
     "Overview": "Panoramica",
@@ -1141,7 +1251,18 @@
     "System reserve": "Riserva di sistema",
     "Inode usage": "Uso inode",
     "First measurement in period": "Prima misurazione del periodo",
-    "Checking potential savings": "Calcolo spazio recuperabile"
+    "Checking potential savings": "Calcolo spazio recuperabile",
+    "About DiskPeek": "Informazioni su DiskPeek",
+    "Updates": "Aggiornamenti",
+    "Automatic updates": "Aggiornamenti automatici",
+    "Check for updates": "Cerca aggiornamenti",
+    "Install update": "Installa aggiornamento",
+    "Last checked": "Ultimo controllo",
+    "Latest release": "Ultima versione",
+    "Up to date": "Aggiornato",
+    "Release notes": "Note di rilascio",
+    "Report a bug": "Segnala un problema",
+    "Buy me a coffee": "Offrimi un caffè"
   },
   "tur": {
     "Overview": "Genel bakış",
@@ -1245,7 +1366,18 @@
     "System reserve": "Sistem rezervi",
     "Inode usage": "Inode kullanımı",
     "First measurement in period": "Dönemdeki ilk ölçüm",
-    "Checking potential savings": "Kazanılabilecek alan hesaplanıyor"
+    "Checking potential savings": "Kazanılabilecek alan hesaplanıyor",
+    "About DiskPeek": "DiskPeek hakkında",
+    "Updates": "Güncellemeler",
+    "Automatic updates": "Otomatik güncellemeler",
+    "Check for updates": "Güncellemeleri denetle",
+    "Install update": "Güncellemeyi yükle",
+    "Last checked": "Son kontrol",
+    "Latest release": "Son sürüm",
+    "Up to date": "Güncel",
+    "Release notes": "Sürüm notları",
+    "Report a bug": "Hata bildir",
+    "Buy me a coffee": "Bana bir kahve ısmarla"
   },
   "zh": {
     "Overview": "概览",
@@ -1349,7 +1481,18 @@
     "System reserve": "系统保留",
     "Inode usage": "Inode 使用率",
     "First measurement in period": "本期首次测量",
-    "Checking potential savings": "正在计算可释放空间"
+    "Checking potential savings": "正在计算可释放空间",
+    "About DiskPeek": "关于 DiskPeek",
+    "Updates": "更新",
+    "Automatic updates": "自动更新",
+    "Check for updates": "检查更新",
+    "Install update": "安装更新",
+    "Last checked": "上次检查",
+    "Latest release": "最新版本",
+    "Up to date": "已是最新版本",
+    "Release notes": "发行说明",
+    "Report a bug": "报告问题",
+    "Buy me a coffee": "请我喝咖啡"
   },
   "cht": {
     "Overview": "概覽",
@@ -1453,7 +1596,18 @@
     "System reserve": "系統保留",
     "Inode usage": "Inode 使用率",
     "First measurement in period": "本期首次測量",
-    "Checking potential savings": "正在計算可釋放空間"
+    "Checking potential savings": "正在計算可釋放空間",
+    "About DiskPeek": "關於 DiskPeek",
+    "Updates": "更新",
+    "Automatic updates": "自動更新",
+    "Check for updates": "檢查更新",
+    "Install update": "安裝更新",
+    "Last checked": "上次檢查",
+    "Latest release": "最新版本",
+    "Up to date": "已是最新版本",
+    "Release notes": "版本說明",
+    "Report a bug": "回報問題",
+    "Buy me a coffee": "請我喝咖啡"
   },
   "fa": {
     "Overview": "نمای کلی",
@@ -1557,7 +1711,18 @@
     "System reserve": "ذخیره سیستم",
     "Inode usage": "مصرف inode",
     "First measurement in period": "اولین اندازه‌گیری دوره",
-    "Checking potential savings": "در حال برآورد فضای قابل بازیابی"
+    "Checking potential savings": "در حال برآورد فضای قابل بازیابی",
+    "About DiskPeek": "درباره DiskPeek",
+    "Updates": "به‌روزرسانی‌ها",
+    "Automatic updates": "به‌روزرسانی خودکار",
+    "Check for updates": "بررسی به‌روزرسانی",
+    "Install update": "نصب به‌روزرسانی",
+    "Last checked": "آخرین بررسی",
+    "Latest release": "آخرین نسخه",
+    "Up to date": "به‌روز است",
+    "Release notes": "یادداشت‌های انتشار",
+    "Report a bug": "گزارش خطا",
+    "Buy me a coffee": "یک قهوه برایم بخر"
   },
   "ar": {
     "Overview": "نظرة عامة",
@@ -1661,7 +1826,18 @@
     "System reserve": "احتياطي النظام",
     "Inode usage": "استخدام inode",
     "First measurement in period": "أول قياس في الفترة",
-    "Checking potential savings": "جارٍ تقدير المساحة الممكن تحريرها"
+    "Checking potential savings": "جارٍ تقدير المساحة الممكن تحريرها",
+    "About DiskPeek": "حول DiskPeek",
+    "Updates": "التحديثات",
+    "Automatic updates": "التحديثات التلقائية",
+    "Check for updates": "التحقق من التحديثات",
+    "Install update": "تثبيت التحديث",
+    "Last checked": "آخر تحقق",
+    "Latest release": "أحدث إصدار",
+    "Up to date": "محدّث",
+    "Release notes": "ملاحظات الإصدار",
+    "Report a bug": "الإبلاغ عن خطأ",
+    "Buy me a coffee": "اشتر لي قهوة"
   },
   "lo": {
     "Overview": "ພາບລວມ",
@@ -1765,6 +1941,17 @@
     "System reserve": "ພື້ນທີ່ສຳຮອງລະບົບ",
     "Inode usage": "ການໃຊ້ inode",
     "First measurement in period": "ການວັດແທກຄັ້ງທຳອິດ",
-    "Checking potential savings": "ກຳລັງຄິດໄລ່ພື້ນທີ່ທີ່ຈະຄືນໄດ້"
+    "Checking potential savings": "ກຳລັງຄິດໄລ່ພື້ນທີ່ທີ່ຈະຄືນໄດ້",
+    "About DiskPeek": "ກ່ຽວກັບ DiskPeek",
+    "Updates": "ອັບເດດ",
+    "Automatic updates": "ອັບເດດອັດຕະໂນມັດ",
+    "Check for updates": "ກວດຫາອັບເດດ",
+    "Install update": "ຕິດຕັ້ງອັບເດດ",
+    "Last checked": "ກວດລ່າສຸດ",
+    "Latest release": "ລຸ້ນລ່າສຸດ",
+    "Up to date": "ເປັນລຸ້ນລ່າສຸດແລ້ວ",
+    "Release notes": "ບັນທຶກລຸ້ນ",
+    "Report a bug": "ລາຍງານຂໍ້ຜິດພາດ",
+    "Buy me a coffee": "ລ້ຽງກາເຟຂ້ອຍ"
   }
 }

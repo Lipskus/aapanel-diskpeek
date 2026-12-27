@@ -19,7 +19,7 @@ const icons={Package,FileClock,ListChecks,ClipboardCheck,Check,SlidersHorizontal
 const win=window as any
 const api=async(method:string,params:any={})=>{
  let url='/plugin?action=a&name=diskpeek&s='+method,r
- if(win.jQuery?.ajax)r=await win.jQuery.ajax({url,headers:{'X-DiskPeek':'1'},type:'POST',data:params,timeout:30000})
+ if(win.jQuery?.ajax)r=await win.jQuery.ajax({url,headers:{'X-DiskPeek':'1'},type:'POST',data:params,timeout:method==="updates"?60000:30000})
  else r=await(await fetch(url,{method:'POST',headers:{'X-DiskPeek':'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})},body:new URLSearchParams(params)})).json()
  if(typeof r==='string')r=JSON.parse(r)
  if(r?.data?.ok!==undefined)r=r.data
@@ -125,6 +125,27 @@ const app=createApp({render,setup(){
  }
 
  const ux=extras(api,job,boot,rev,go)
+ const repo='https://github.com/Lipskus/aapanel-diskpeek'
+ const up=reactive<any>({
+  links:[['GitHub',repo],['Release notes',repo+'/releases'],['Report a bug',repo+'/issues/new'],['Buy me a coffee','https://buycoffee.to/lipskus']],
+  data:null,busy:'',error:'',
+  async run(actionName){
+   if(up.busy)return
+   up.busy=actionName;up.error=''
+   try{up.data=await api('updates',{actionName,version:up.data?.latest||''})}
+   catch(e){up.error=e.message||'Update service unavailable. Refresh to check status.'}
+   finally{up.busy=''}
+  },
+  toggle(event){
+   const on=event.target.checked
+   event.target.checked=!!up.data.enabled
+   if(!on||window.confirm('Allow DiskPeek to download and install stable GitHub releases as root every day without further confirmation?'))up.run(on?'enable':'disable')
+  },
+  install(){
+   if(window.confirm('Install DiskPeek '+up.data.latest+' from GitHub now? Reopen the plugin after installation.'))up.run('install')
+  }
+ })
+ watch(()=>tab.value==='settings'&&ux.section==='About DiskPeek',show=>{if(show)up.run('status')})
  const w=wizard(api,job,boot,ux,tab,go,bytes,modal)
  watch(()=>rev.data?.protected?.join('|')+'#'+rev.data?.later?.join('|'),(v,prev)=>{if(prev!=='undefined#undefined'&&v!=='undefined#undefined'&&w.ready&&w.current&&!ux.running)w.analyze(false,w.adv)})
  watch(()=>w.preview,(next,prev)=>{if(next){const origin=shadow.activeElement as HTMLElement;setTimeout(()=>{if(w.preview)el.querySelector<HTMLElement>('.details15 button')?.focus()},10);lastFocus=origin}else if(prev){const origin=lastFocus;setTimeout(()=>origin?.focus(),0)}})
@@ -220,7 +241,7 @@ const app=createApp({render,setup(){
  })
  init()
  onUnmounted(()=>{shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
- return {...shell,tr,locale,direction,good,axis,w,plural,outside,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,selected,matches,site,loadService,days,extra,branches,phase,selectedMode,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,filter,files,folder,show,ordering,preview,download,clipboard}
+ return {...shell,up,tr,locale,direction,good,axis,w,plural,outside,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,selected,matches,site,loadService,days,extra,branches,phase,selectedMode,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,filter,files,folder,show,ordering,preview,download,clipboard}
 }})
 app.component('Ico',(props:any)=>h(icons[props.n],{size:props.s||16,strokeWidth:1.9}))
 app.mount(el)

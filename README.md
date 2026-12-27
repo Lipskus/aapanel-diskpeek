@@ -2,7 +2,7 @@
 <h1 align="center">DiskPeek for aaPanel</h1>
 <p align="center">Find what fills your server, inspect individual files and Docker images, and review every cleanup action before it runs.</p>
 <p align="center">
-  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/raw/refs/heads/main/dist/diskpeek.zip">Download DiskPeek 0.19.0</a></strong> ·
+  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip">Download DiskPeek 0.20.0</a></strong> ·
   <a href="#install-or-update">Installation</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="https://buycoffee.to/lipskus">☕ Buy me a coffee</a>
@@ -17,7 +17,7 @@
 
 ## Install or update
 
-1. Download [diskpeek.zip](https://github.com/Lipskus/aapanel-diskpeek/raw/refs/heads/main/dist/diskpeek.zip) and keep it zipped. The GitHub source archive has a different layout.
+1. Download [diskpeek.zip](https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip) and keep it zipped. The GitHub source archive has a different layout.
 2. Upload the ZIP in aaPanel’s third-party plugin installer. The package includes the compiled UI and uses the panel’s Python runtime.
 3. Open DiskPeek and run a full scan. Review the largest areas in **Analyzer**, then open **Cleanup** to inspect individual candidates.
 
@@ -36,6 +36,16 @@ These screenshots show DiskPeek 0.19.0 running with synthetic data. Select an im
 | [![Docker image protected by a linked container](docs/images/docker-image.png)](docs/images/docker-image.png) | [![Review of four permanent operations before confirmation](docs/images/review-plan.png)](docs/images/review-plan.png) |
 | **Docker image details** show why a linked container blocks removal. | **Plan review** separates permanent actions from quarantine and estimates the space you can recover. |
 
+## Updates
+
+Open **Settings → About DiskPeek**. Choose **Check for updates** to check the latest stable GitHub release. When a newer version is available, review its notes and choose **Install update**. Reopen the plugin after installation.
+
+**Automatic updates** are off by default. Enabling this switch authorizes installation of new releases with root privileges, independently of cleanup permissions. DiskPeek adds a daily 04:17 server-time task in `/etc/cron.d/diskpeek_updates`. Turning it off removes this task without changing scan schedules. A missed or busy run waits until the next day. With the switch off, the updater contacts GitHub only on manual requests.
+
+The updater requires outbound HTTPS to GitHub, a standard root-owned aaPanel installation and Linux atomic directory exchange. Scheduled updates also require a running cron service. DiskPeek compares the ZIP with the SHA-256 digest in the GitHub release metadata, validates the archive and checks Python startup before and after the swap. This relies on the security of the publishing GitHub account. A failed post-install check triggers rollback. Each successful update retains its predecessor in a private `.diskpeek-backup-*` directory beside the plugin. About shows the most recent backup path. These backups have no automatic expiration. The updater does not run installation scripts or replace scan data in `/var/lib/diskpeek`.
+
+![About DiskPeek with automatic updates disabled](docs/images/about.png)
+
 ## Panel integration
 
 The UI follows the host panel's light or dark appearance. It watches the panel document and ignores browser preferences and earlier DiskPeek theme overrides. The scan status shows the scope alongside the result.
@@ -51,10 +61,12 @@ Use Linux with Node.js, npm and Python 3. Run the following in a disposable deve
 ```sh
 npm ci
 npm run build
+python3 tests/updates.py
 python3 -m pip install playwright
 python3 -m playwright install chromium
 cd tests
 mkdir -p artifacts
+python3 about.py
 python3 locales.py
 python3 ui18.py
 python3 wizard_test.py

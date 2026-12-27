@@ -220,7 +220,7 @@ def notify(e,opts):
         seen.add(key)
         used=round(r['used']*100/r['total'],1)
         level=2 if used>=opts['critical'] or (r['inode'] or 0)>=opts['inode'] or r['free']<opts['limits'].get(key,opts['minimum'])*1024**3 else (1 if used>=opts['warn'] else 0)
-        if level:alerts[key]=dict(level=level,text='Disk '+r['path']+' · usage '+str(used)+'% · inode '+str(r['inode'])+'% · wolne '+str(round(r['free']/1024**3,2))+' GiB')
+        if level:alerts[key]=dict(level=level,text='Disk '+r['path']+' · usage '+str(used)+'% · inode '+str(r['inode'])+'% · free '+str(round(r['free']/1024**3,2))+' GiB')
     old=sum(1 for x in qrows(e) if x['state']=='stored' and now-x['ts']>=7*86400)
     if old:alerts['quarantine']=dict(level=1,text='Quarantine · '+str(old)+' items waiting at least 7 days.')
     for k in list(state['last']):

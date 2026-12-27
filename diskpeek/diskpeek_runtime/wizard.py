@@ -199,7 +199,7 @@ def disposition(why):
 def files(e,j,opts,reasons=None,policy=None,page=None,ids=None):
     rows=[];skipped=0;notes=[]
     if reasons is None:reasons={}
-    if (j.get('survey') or {}).get('revision')!=14:return [],0,['Run a new full scan in 0.19.']
+    if (j.get('survey') or {}).get('revision')!=14:return [],0,['Run a new full scan.']
     with e.c.database(e.p(j['id']+'.db')) as db:
         sql='SELECT i.*, v.identity FROM verified v JOIN items i ON i.id=v.id'
         if ids is not None:

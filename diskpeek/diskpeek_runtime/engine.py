@@ -327,6 +327,9 @@ def handle(method,args):
     os.makedirs(DATA,mode=0o700,exist_ok=True)
     s=os.lstat(DATA)
     if not stat.S_ISDIR(s.st_mode) or s.st_uid!=os.geteuid() or s.st_mode&0o077: raise ValueError('DiskPeek data directory must be private (0700).')
+    if method=='updates':
+        if a('actionName')=='daily':raise ValueError('Scheduled task only.')
+        return ops.module('updates').handle(runtime(),a('actionName'),a('version'))
     # Read-only Docker I/O must not monopolize the panel lock. The worker
     # checks all references and immutable identifiers again before removal.
     inventory=None
@@ -457,6 +460,9 @@ def handle(method,args):
 if __name__=='__main__':
     os.umask(0o077)
     job=sys.argv[1]
+    if job=='update':
+        ops.module('updates').daily(runtime())
+        sys.exit(0)
     if job=='tick':
         ops.tick(runtime());sys.exit(0)
     if job=='execute':

@@ -8,6 +8,6 @@
 </div>
 <div v-if="w.ready" class="cards15"><button v-for="g in w.cards" @click="w.analyze(true,!g.safe,g.id)"><Ico :n="g.icon"/>{{tr(g.name)}} · {{g.rows.length}}<em></em><b class="accent">{{bytes(g.value)}}</b></button><button v-if="!w.cards.length" @click="go('tips')">{{tr('No suggestions · see areas')}}</button></div>
 <div class="row wrap last10" v-if="job.survey?.revision===14"><Ico n="Search"/><b>{{tr('Areas analyzed')}} · 16</b><span>{{tr('With data')}} · {{w.areas.filter(x=>x.count).length}}</span><em></em><small><template v-if="w.ready">{{tr('Detected')}} {{bytes(job.bytes)}} · {{tr('Excluded from deletion')}} {{bytes(w.summary.protectedFiles)}}</template><template v-else>See what uses space and why data is protected.</template></small><button class="plain accent" @click="go('areas')">{{tr('View details')}} <Ico n="ArrowRight"/></button></div>
-<div class="row wrap last10" v-else-if="job.state==='done'">New rules require a full scan in 0.19.<em></em><button @click="modal='scan'">Scan again</button></div>
+<div class="row wrap last10" v-else-if="job.state==='done'">New rules require a full scan.<em></em><button @click="modal='scan'">Scan again</button></div>
 <div class="row wrap last10" v-if="w.task&&!ux.running"><Ico n="History"/>Last cleanup · {{date(w.task.created)}} · {{tr(ux.states[w.task.state])}}<em></em><b>{{w.measure(w.delta)}}</b><button @click="w.resume">View result</button></div>
 </div>

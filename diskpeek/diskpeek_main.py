@@ -9,7 +9,7 @@ def _dispatch(method, args):
     from flask import session, request
     if request.method != 'POST' or str(session.get('uid')) != '1':
         return dict(ok=False,error='Main aaPanel administrator session required (UID 1).')
-    if method in ('operations','report') and request.headers.get('X-DiskPeek')!='1':
+    if method in ('operations','report','updates') and request.headers.get('X-DiskPeek')!='1':
         return dict(ok=False,error='Refresh the plugin in aaPanel.')
     try:
         # Keep the plugin independent of the panel's import path.
@@ -24,6 +24,7 @@ def _dispatch(method, args):
         return dict(ok=False,error='DiskPeek: '+type(exc).__name__+' · Check SQLite, Python 3.8+, free space and permissions for /var/lib/diskpeek.')
 
 class diskpeek_main:
+    def updates(self,args): return _dispatch('updates',args)
     def bootstrap(self,args): return _dispatch('bootstrap',args)
     def start_scan(self,args): return _dispatch('start_scan',args)
     def job_status(self,args): return _dispatch('job_status',args)

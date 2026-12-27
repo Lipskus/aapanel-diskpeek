@@ -1,4 +1,4 @@
-# DiskPeek 1.0 RC2 gallery
+# DiskPeek 1.0 RC4 gallery
 
 Captured from the packaged interface in Chromium with synthetic data. The host theme controls the plugin appearance. The update prompt simulates stable 1.0.0.
 

@@ -81,7 +81,7 @@ with sync_playwright() as pw:
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.route('**/plugin?**',route)
  page.route('http://127.0.0.1:%s/'%srv.server_port,route)
- page.set_viewport_size(dict(width=1586,height=992))
+ page.set_viewport_size(dict(width=1400,height=800))
  page.add_init_script("localStorage.setItem('diskpeek.ui.max','1')")
  page.goto('http://127.0.0.1:%s'%srv.server_port)
  page.get_by_text('No cleanup candidates',exact=True).wait_for()

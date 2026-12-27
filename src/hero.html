@@ -2,12 +2,12 @@
 <div v-if="w.ready&&w.paged" class="note">{{tr('Partial analysis')}} · {{num(w.checked)}} {{tr('Files')}} · {{tr('Only loaded results are shown.')}}</div>
 <div class="hero rcHome">
  <button class="plain scopeRC" @click="go('history')" :title="date(job.created)">
-  <span class="driveRC"><Ico n="HardDrive" :s="32"/></span>
+  <span class="driveRC"><Ico n="HardDrive" :s="24"/></span>
   <span><b>{{tr(job.root==='/'?'Root filesystem':'Scan scope')}} <code dir="ltr" :title="job.root">{{job.root}}</code></b>
    <small><Ico :n="job.state==='done'?'CheckCircle':'Info'" :s="15"/> {{tr(job.mode==='quick'?'Quick scan':job.state==='done'?'Full scan':state[job.state])}} · {{w.age}} · {{job.elapsed}} s</small></span>
  </button>
  <div class="summaryRC">
-  <Ico :n="w.clearScan?'CheckCircle':w.error?'Info':'Brush'" :s="32"/>
+  <Ico :n="w.clearScan?'CheckCircle':w.error?'Info':'Brush'" :s="24"/>
   <div><h2>{{tr(ux.running?'Plan in progress':w.clearScan?'No cleanup candidates':w.sel.length?'Selected':'Estimated recovery')}}</h2>
    <button v-if="ux.running" class="plain" @click="w.resume">{{tr('Show progress')}}</button>
    <button v-else-if="w.current" class="plain big" :aria-label="tr('Review cleanup options')" :title="tr('Review cleanup options')" @click="w.analyze(true,false)">
@@ -20,8 +20,8 @@
   </div>
  </div>
  <div class="scanAction">
-  <button class="green scanNow" :disabled="active||busy||ux.running||!boot.roots.length" @click="scanNow"><Ico n="Scan" :s="26"/>{{tr('Scan now')}}</button>
-  <button class="green scanOptions" :disabled="busy||ux.running" :aria-label="tr('Scan options')" :title="tr('Scan options')" @click="modal='scan'"><Ico n="ChevronDown" :s="23"/></button>
+  <button class="green scanNow" :disabled="active||busy||ux.running||!boot.roots.length" @click="scanNow"><Ico n="Scan" :s="21"/>{{tr('Scan now')}}</button>
+  <button class="green scanOptions" :disabled="busy||ux.running" :aria-label="tr('Scan options')" :title="tr('Scan options')" @click="modal='scan'"><Ico n="ChevronDown" :s="19"/></button>
  </div>
 </div>
 <div v-if="w.ready&&w.cards.length" class="cards15"><button v-for="g in w.cards" @click="w.analyze(true,!g.safe,g.id)"><Ico :n="g.icon"/>{{tr(g.name)}} · {{g.rows.length}}<em></em><b class="accent">{{bytes(g.value)}}</b></button></div>

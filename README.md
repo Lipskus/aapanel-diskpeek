@@ -11,14 +11,14 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" width="100%" alt="DiskPeek RC2 showing a completed scan, disk usage, seven-day trend, category tiles and the latest cleanup">
+  <img src="docs/images/overview-light.png" width="100%" alt="DiskPeek RC4 showing a completed scan, disk usage, seven-day trend, category tiles and the latest cleanup">
 </picture>
 
-<p align="center"><sub>DiskPeek 1.0 RC2 · Demo data · <a href="docs/gallery.md">14 screenshots in both themes</a></sub></p>
+<p align="center"><sub>DiskPeek 1.0 RC4 · Demo data · <a href="docs/gallery.md">14 screenshots in both themes</a></sub></p>
 
-## Testing 1.0 RC3
+## Testing 1.0 RC4
 
-This branch includes a [site analysis hotfix](docs/releases/1.0.0-rc.3.md). Use the [branch ZIP](dist/diskpeek.zip) for manual testing. The screenshots and published release below document RC2.
+This branch includes a [site analysis hotfix](docs/releases/1.0.0-rc.3.md). Use the [branch ZIP](dist/diskpeek.zip) for manual testing. The gallery shows RC4. The published preview below is RC2.
 
 ## Published preview 1.0 RC2
 

@@ -195,6 +195,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     if(aside&&aside.offsetWidth&&(!node.offsetWidth||aside.getBoundingClientRect().top>window.innerHeight-180))aside.scrollIntoView({block:'start'})},50)},
   choose(adv,focus=''){w.reset();w.showEmpty=false;w.reviewFilter=w.fileCounts.unknown?'unknown':w.fileCounts.protected?'protected':w.fileCounts.needed?'needed':'eligible';w.focus=focus||w.nonEmpty[0]?.id||'apt';w.limit=100;w.search='';w.mode='all';w.pane=!!focus;w.move(2);w.reveal()},
   openPlan(){if(ux.running)return w.resume();if(!w.current){modal.value='scan';return}w.analyze(true,true,w.planned[0]?.id||'')},
+  get clearScan(){return w.current&&w.ready&&!w.error&&!w.paged&&!w.snapshot.length&&!ux.running},
   get dashboardTotal(){return sum(w.snapshot)},
   get dashboardSafe(){return sum(w.snapshot.filter(x=>w.isStandard(x.group)))},
   get cards(){return w.groups.map(g=>{const rows=w.snapshot.filter(x=>x.group===g.id);return {...g,rows,value:sum(rows)}}).filter(g=>g.rows.length).sort((a,b)=>b.value-a.value).slice(0,4)},

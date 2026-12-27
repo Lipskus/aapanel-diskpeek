@@ -11,13 +11,13 @@ import {panelWindow} from './window'
 import {createApp,ref,computed,onUnmounted,h} from 'vue'
 import {render} from './render'
 import css from './style.css'
-import {Package,FileClock,ListChecks,ClipboardCheck,Check,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck} from 'lucide-vue-next'
+import {House,Trash2,CodeXml,Package,FileClock,ListChecks,ClipboardCheck,Check,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck} from 'lucide-vue-next'
 const root=Array.from(document.querySelectorAll<HTMLElement>('#diskpeek02')).reverse().find(x=>!x.shadowRoot)!
 const shell=panelWindow(root)
 const shadow=root.attachShadow({mode:'open'})
 const style=document.createElement('style');style.textContent=css;shadow.append(style)
 const el=document.createElement('div');shadow.append(el)
-const icons={Package,FileClock,ListChecks,ClipboardCheck,Check,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck}
+const icons={House,Trash2,CodeXml,Package,FileClock,ListChecks,ClipboardCheck,Check,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck}
 const client=panelClient('diskpeek','X-DiskPeek',data=>setLanguage(data.language),tr)
 const api=client.api
 let disposed=false
@@ -30,7 +30,7 @@ const app=createApp({render,setup(){
  const date=(n:number)=>n?new Date(n*1000).toLocaleString(locale.value):'—'
  const state:any={queued:'Queued',running:'Scanning',done:'Completed',partial:'Partial result',cancelled:'Cancelled',failed:'Error'}
  const days=ref(7),extra=ref(false),branches=ref<any>({})
- const navigation=[['home','LayoutDashboard','Overview'],['areas','ChartPie','Analyzer'],['plan','Brush','Cleanup'],['history','History','History'],['settings','Settings','Settings']]
+ const navigation=[['home','House','Overview'],['areas','ChartNoAxesColumn','Analyzer'],['plan','Trash2','Cleanup'],['history','History','History'],['settings','Settings','Settings']]
  const good=computed(()=>boot.value.history?.find(x=>x.id===boot.value.usable))
  function latest(){const b=boot.value;job.value=b.job&&!['queued','running','done'].includes(b.job.state)&&good.value?good.value:b.job}
 
@@ -42,6 +42,22 @@ const app=createApp({render,setup(){
    return new Set(labels).size===4?labels:[1,2/3,1/3,0].map(t=>signed(Math.round(t*(max-min))))
  })
  const chart=computed(()=>series.value.map(v=>v.x+','+v.y).join(' '))
+ const lastCleanup=(ts:number)=>{
+  if(!ts)return '—'
+  const dt=new Date(ts*1000)
+  if(dt.toDateString()!==new Date().toDateString())return date(ts)
+  const day=new Intl.RelativeTimeFormat(locale.value,{numeric:'auto'}).format(0,'day')
+  return day.charAt(0).toLocaleUpperCase(locale.value)+day.slice(1)+' · '+dt.toLocaleTimeString(locale.value,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+ }
+ const dateTicks=computed(()=>{
+   const rows=series.value
+   if(rows.length<2)return []
+   const from=rows[0].ts,span=rows[rows.length-1].ts-from
+   const fmt=new Intl.DateTimeFormat(locale.value,span<86400?{hour:'2-digit',minute:'2-digit',second:span<360?'2-digit':undefined}:{month:'short',day:'numeric'})
+   const n=Math.min(6,Math.max(1,Math.floor(span/86400)))
+   return Array.from({length:n+1},(_,i)=>fmt.format(new Date(1000*(from+span*i/n))))
+ })
+ const areaIcons={db:'Database',docker:'Container',system:'Monitor',panel:'LayoutDashboard',php:'CodeXml',web:'Globe',backup:'Archive',journal:'ScrollText',tmp:'FileClock'}
  const blocks=computed(()=>splitMap(cats.value,tab.value==='home'))
  function scanNow(){
   if(ux.running||active.value||busy.value)return
@@ -312,13 +328,13 @@ const app=createApp({render,setup(){
  })
  init().then(()=>{if(boot.value.roots.length)up.startup()})
  onUnmounted(()=>{disposed=true;client.close();shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
- return {...shell,returnView,originNames,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,scanNow,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,resetFilters,filter,files,folder,show,ordering,preview,download,clipboard}
+ return {...shell,lastCleanup,dateTicks,areaIcons,returnView,originNames,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,scanNow,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,resetFilters,filter,files,folder,show,ordering,preview,download,clipboard}
 }})
 // Match the available area to the rendered locale and font, including zoom.
 function fitTile(tile){
  const label=tile.querySelector('b'),size=tile.querySelector('span')
  tile.classList.remove('symbolOnly','shortSize')
- if(label.scrollWidth>label.clientWidth+1 || tile.scrollHeight>tile.clientHeight+1)tile.classList.add('symbolOnly')
+ if(label.scrollWidth>label.clientWidth+1 || tile.scrollHeight>tile.clientHeight+1 || label.scrollHeight>label.clientHeight+1)tile.classList.add('symbolOnly')
  else if(size.scrollWidth>size.clientWidth+1)tile.classList.add('shortSize')
 }
 app.directive('fit',{

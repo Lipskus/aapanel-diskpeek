@@ -444,7 +444,14 @@
     "Actions": "Actions",
     "Results": "Results",
     "Only loaded results are shown.": "Only loaded results are shown.",
-    "No allocated blocks in this scope.": "No allocated blocks in this scope."
+    "No allocated blocks in this scope.": "No allocated blocks in this scope.",
+    "Root filesystem": "Root filesystem",
+    "No cleanup candidates": "No cleanup candidates",
+    "recoverable": "recoverable",
+    "areas checked": "areas checked",
+    "View all": "View all",
+    "Other categories": "Other categories",
+    "freed": "freed"
   },
   "de": {
     "Overview": "Übersicht",
@@ -891,7 +898,14 @@
     "Actions": "Aktionen",
     "Results": "Ergebnisse",
     "Only loaded results are shown.": "Nur geladene Ergebnisse werden angezeigt.",
-    "No allocated blocks in this scope.": "Keine belegten Blöcke in diesem Bereich."
+    "No allocated blocks in this scope.": "Keine belegten Blöcke in diesem Bereich.",
+    "Root filesystem": "Root-Dateisystem",
+    "No cleanup candidates": "Keine Bereinigung nötig",
+    "recoverable": "freigebbar",
+    "areas checked": "Bereiche geprüft",
+    "View all": "Alle anzeigen",
+    "Other categories": "Weitere Kategorien",
+    "freed": "freigegeben"
   },
   "fra": {
     "Overview": "Aperçu",
@@ -1338,7 +1352,14 @@
     "Actions": "Actions",
     "Results": "Résultats",
     "Only loaded results are shown.": "Seuls les résultats chargés sont affichés.",
-    "No allocated blocks in this scope.": "Aucun bloc alloué dans ce périmètre."
+    "No allocated blocks in this scope.": "Aucun bloc alloué dans ce périmètre.",
+    "Root filesystem": "Système racine",
+    "No cleanup candidates": "Aucun élément à nettoyer",
+    "recoverable": "récupérables",
+    "areas checked": "zones vérifiées",
+    "View all": "Tout voir",
+    "Other categories": "Autres catégories",
+    "freed": "libérés"
   },
   "spa": {
     "Overview": "Resumen",
@@ -1785,7 +1806,14 @@
     "Actions": "Acciones",
     "Results": "Resultados",
     "Only loaded results are shown.": "Solo se muestran los resultados cargados.",
-    "No allocated blocks in this scope.": "No hay bloques asignados en este ámbito."
+    "No allocated blocks in this scope.": "No hay bloques asignados en este ámbito.",
+    "Root filesystem": "Sistema raíz",
+    "No cleanup candidates": "Sin elementos para limpiar",
+    "recoverable": "recuperables",
+    "areas checked": "áreas revisadas",
+    "View all": "Ver todo",
+    "Other categories": "Otras categorías",
+    "freed": "liberados"
   },
   "pt": {
     "Overview": "Visão geral",
@@ -2232,7 +2260,14 @@
     "Actions": "Ações",
     "Results": "Resultados",
     "Only loaded results are shown.": "Apenas resultados carregados são exibidos.",
-    "No allocated blocks in this scope.": "Nenhum bloco alocado neste escopo."
+    "No allocated blocks in this scope.": "Nenhum bloco alocado neste escopo.",
+    "Root filesystem": "Sistema raiz",
+    "No cleanup candidates": "Nada para limpar",
+    "recoverable": "recuperáveis",
+    "areas checked": "áreas verificadas",
+    "View all": "Ver tudo",
+    "Other categories": "Outras categorias",
+    "freed": "liberados"
   },
   "vie": {
     "Overview": "Tổng quan",
@@ -2679,7 +2714,14 @@
     "Actions": "Thao tác",
     "Results": "Kết quả",
     "Only loaded results are shown.": "Chỉ hiển thị kết quả đã tải.",
-    "No allocated blocks in this scope.": "Không có khối nào được cấp phát trong phạm vi này."
+    "No allocated blocks in this scope.": "Không có khối nào được cấp phát trong phạm vi này.",
+    "Root filesystem": "Hệ thống tệp gốc",
+    "No cleanup candidates": "Không có mục cần dọn",
+    "recoverable": "có thể thu hồi",
+    "areas checked": "khu vực đã kiểm tra",
+    "View all": "Xem tất cả",
+    "Other categories": "Danh mục khác",
+    "freed": "đã giải phóng"
   },
   "ind": {
     "Overview": "Ringkasan",
@@ -3126,7 +3168,14 @@
     "Actions": "Tindakan",
     "Results": "Hasil",
     "Only loaded results are shown.": "Hanya hasil yang dimuat yang ditampilkan.",
-    "No allocated blocks in this scope.": "Tidak ada blok yang dialokasikan dalam cakupan ini."
+    "No allocated blocks in this scope.": "Tidak ada blok yang dialokasikan dalam cakupan ini.",
+    "Root filesystem": "Sistem berkas akar",
+    "No cleanup candidates": "Tidak ada yang perlu dibersihkan",
+    "recoverable": "dapat dipulihkan",
+    "areas checked": "area diperiksa",
+    "View all": "Lihat semua",
+    "Other categories": "Kategori lain",
+    "freed": "dibebaskan"
   },
   "ru": {
     "Overview": "Обзор",
@@ -3573,7 +3622,14 @@
     "Actions": "Действия",
     "Results": "Результаты",
     "Only loaded results are shown.": "Показаны только загруженные результаты.",
-    "No allocated blocks in this scope.": "В этой области нет выделенных блоков."
+    "No allocated blocks in this scope.": "В этой области нет выделенных блоков.",
+    "Root filesystem": "Корневая ФС",
+    "No cleanup candidates": "Нечего очищать",
+    "recoverable": "можно освободить",
+    "areas checked": "областей проверено",
+    "View all": "Показать все",
+    "Other categories": "Другие категории",
+    "freed": "освобождено"
   },
   "kor": {
     "Overview": "개요",
@@ -4020,7 +4076,14 @@
     "Actions": "작업",
     "Results": "결과",
     "Only loaded results are shown.": "불러온 결과만 표시됩니다.",
-    "No allocated blocks in this scope.": "이 범위에 할당된 블록이 없습니다."
+    "No allocated blocks in this scope.": "이 범위에 할당된 블록이 없습니다.",
+    "Root filesystem": "루트 파일 시스템",
+    "No cleanup candidates": "정리할 항목 없음",
+    "recoverable": "확보 가능",
+    "areas checked": "개 영역 확인",
+    "View all": "모두 보기",
+    "Other categories": "기타 카테고리",
+    "freed": "확보됨"
   },
   "uk": {
     "Overview": "Огляд",
@@ -4467,7 +4530,14 @@
     "Actions": "Дії",
     "Results": "Результати",
     "Only loaded results are shown.": "Показано лише завантажені результати.",
-    "No allocated blocks in this scope.": "У цій області немає виділених блоків."
+    "No allocated blocks in this scope.": "У цій області немає виділених блоків.",
+    "Root filesystem": "Коренева ФС",
+    "No cleanup candidates": "Немає що очищати",
+    "recoverable": "можна звільнити",
+    "areas checked": "областей перевірено",
+    "View all": "Показати всі",
+    "Other categories": "Інші категорії",
+    "freed": "звільнено"
   },
   "it": {
     "Overview": "Panoramica",
@@ -4914,7 +4984,14 @@
     "Actions": "Azioni",
     "Results": "Risultati",
     "Only loaded results are shown.": "Sono mostrati solo i risultati caricati.",
-    "No allocated blocks in this scope.": "Nessun blocco allocato in questo ambito."
+    "No allocated blocks in this scope.": "Nessun blocco allocato in questo ambito.",
+    "Root filesystem": "File system radice",
+    "No cleanup candidates": "Nessun elemento da pulire",
+    "recoverable": "recuperabili",
+    "areas checked": "aree controllate",
+    "View all": "Mostra tutto",
+    "Other categories": "Altre categorie",
+    "freed": "liberati"
   },
   "tur": {
     "Overview": "Genel bakış",
@@ -5361,7 +5438,14 @@
     "Actions": "İşlemler",
     "Results": "Sonuçlar",
     "Only loaded results are shown.": "Yalnızca yüklenen sonuçlar gösterilir.",
-    "No allocated blocks in this scope.": "Bu kapsamda ayrılmış blok yok."
+    "No allocated blocks in this scope.": "Bu kapsamda ayrılmış blok yok.",
+    "Root filesystem": "Kök dosya sistemi",
+    "No cleanup candidates": "Temizlenecek öğe yok",
+    "recoverable": "kazanılabilir",
+    "areas checked": "alan kontrol edildi",
+    "View all": "Tümünü gör",
+    "Other categories": "Diğer kategoriler",
+    "freed": "boşaltıldı"
   },
   "zh": {
     "Overview": "概览",
@@ -5808,7 +5892,14 @@
     "Actions": "操作",
     "Results": "结果",
     "Only loaded results are shown.": "仅显示已加载的结果。",
-    "No allocated blocks in this scope.": "此范围内没有已分配的块。"
+    "No allocated blocks in this scope.": "此范围内没有已分配的块。",
+    "Root filesystem": "根文件系统",
+    "No cleanup candidates": "无可清理项目",
+    "recoverable": "可回收",
+    "areas checked": "个区域已检查",
+    "View all": "查看全部",
+    "Other categories": "其他类别",
+    "freed": "已释放"
   },
   "cht": {
     "Overview": "概覽",
@@ -6255,7 +6346,14 @@
     "Actions": "操作",
     "Results": "結果",
     "Only loaded results are shown.": "僅顯示已載入的結果。",
-    "No allocated blocks in this scope.": "此範圍內沒有已配置的區塊。"
+    "No allocated blocks in this scope.": "此範圍內沒有已配置的區塊。",
+    "Root filesystem": "根檔案系統",
+    "No cleanup candidates": "無可清理項目",
+    "recoverable": "可回收",
+    "areas checked": "個區域已檢查",
+    "View all": "檢視全部",
+    "Other categories": "其他類別",
+    "freed": "已釋放"
   },
   "fa": {
     "Overview": "نمای کلی",
@@ -6702,7 +6800,14 @@
     "Actions": "عملیات",
     "Results": "نتایج",
     "Only loaded results are shown.": "فقط نتایج بارگیری‌شده نمایش داده می‌شوند.",
-    "No allocated blocks in this scope.": "در این محدوده بلوکی اختصاص نیافته است."
+    "No allocated blocks in this scope.": "در این محدوده بلوکی اختصاص نیافته است.",
+    "Root filesystem": "سیستم فایل ریشه",
+    "No cleanup candidates": "موردی برای پاک‌سازی نیست",
+    "recoverable": "قابل بازیابی",
+    "areas checked": "بخش بررسی شد",
+    "View all": "مشاهده همه",
+    "Other categories": "دسته‌های دیگر",
+    "freed": "آزاد شد"
   },
   "ar": {
     "Overview": "نظرة عامة",
@@ -7149,7 +7254,14 @@
     "Actions": "الإجراءات",
     "Results": "النتائج",
     "Only loaded results are shown.": "تظهر النتائج المحمّلة فقط.",
-    "No allocated blocks in this scope.": "لا توجد كتل مخصصة في هذا النطاق."
+    "No allocated blocks in this scope.": "لا توجد كتل مخصصة في هذا النطاق.",
+    "Root filesystem": "نظام الملفات الجذر",
+    "No cleanup candidates": "لا عناصر للتنظيف",
+    "recoverable": "قابلة للاسترداد",
+    "areas checked": "منطقة تم فحصها",
+    "View all": "عرض الكل",
+    "Other categories": "فئات أخرى",
+    "freed": "تم تحريرها"
   },
   "lo": {
     "Overview": "ພາບລວມ",
@@ -7596,6 +7708,13 @@
     "Actions": "ການກະທຳ",
     "Results": "ຜົນ",
     "Only loaded results are shown.": "ສະແດງສະເພາະຜົນທີ່ໂຫຼດແລ້ວ.",
-    "No allocated blocks in this scope.": "ບໍ່ມີບລັອກທີ່ຈັດສັນໃນຂອບເຂດນີ້."
+    "No allocated blocks in this scope.": "ບໍ່ມີບລັອກທີ່ຈັດສັນໃນຂອບເຂດນີ້.",
+    "Root filesystem": "ລະບົບໄຟລ໌ຮາກ",
+    "No cleanup candidates": "ບໍ່ມີລາຍການທີ່ຈະລ້າງ",
+    "recoverable": "ສາມາດກູ້ຄືນ",
+    "areas checked": "ພື້ນທີ່ທີ່ກວດແລ້ວ",
+    "View all": "ເບິ່ງທັງໝົດ",
+    "Other categories": "ໝວດອື່ນໆ",
+    "freed": "ປ່ອຍແລ້ວ"
   }
 }

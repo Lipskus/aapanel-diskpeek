@@ -1,4 +1,4 @@
-# DiskPeek 1.0 RC1 gallery
+# DiskPeek 1.0 RC2 gallery
 
 Captured from the packaged interface in Chromium with synthetic data. The host theme controls the plugin appearance. The update prompt simulates stable 1.0.0.
 
@@ -6,7 +6,7 @@ Captured from the packaged interface in Chromium with synthetic data. The host t
 
 ## Overview
 
-Use **Scan now** for a full scan or **Scan options** to change scope. Before selection the estimate shows potential savings. The chart uses sample measurements.
+Use **Scan now** for a full scan or the arrow to change scope. The example uses a simulated panel dialog, 16 areas, zero candidates and a previous cleanup. The compact tiles show category totals. Use **Expand** for a proportional view.
 
 | Light | Dark |
 | --- | --- |

@@ -8,7 +8,7 @@ with sync_playwright() as pw:
  errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
  def click(t):page.get_by_text(t,exact=True).first.click()
  page.goto('http://127.0.0.1:%s'%srv.server_port)
- click('Review cleanup options')
+ page.get_by_role('button',name='Review cleanup options',exact=True).click()
  page.get_by_text('No standard cleanup items found.',exact=False).wait_for()
  assert not page.get_by_text('Show results',exact=True).count()
  page.close()
@@ -29,7 +29,7 @@ with sync_playwright() as pw:
  page=b.new_page(viewport={'width':1350,'height':950});page.set_default_timeout(5000)
  page.on('pageerror',lambda e: errors.append(str(e)))
  page.goto('http://127.0.0.1:%s'%srv.server_port)
- page.locator('section h2 button').filter(has_text='All · 16').click()
+ page.locator('section h2 button').filter(has_text='View all').click()
  page.locator('.area11 tbody tr').first.wait_for()
  assert page.locator('.area11 tbody tr').count()==16
  page.screenshot(path='artifacts/areas11.png')

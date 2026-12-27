@@ -10,6 +10,7 @@ export const metadata:any={
  'Containers':['Container','#05ad70','Review container data','Layers and runtime data'],
  'System':['Monitor','#388af5','Review system files','Installations and libraries'],
  'Websites':['Globe','#00b9a2','Review site files','Media and large assets'],
+ 'Database software':['Database','#9266d7','Review database software','Installation and libraries'],
  'Databases':['Database','#9661eb','Review database sizes','Protected data files'],
  'aaPanel':['PanelsTopLeft','#e69a0b','Review monitoring history','Panel database and runtime'],
  'Logs':['ScrollText','#e46f40','Review log rotation','Size and modification time'],

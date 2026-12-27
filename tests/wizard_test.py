@@ -29,7 +29,7 @@ with sync_playwright() as pw:
   page.screenshot(path='artifacts/wiz%d.png'%i)
   assert page.locator('main').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
  page.goto('http://127.0.0.1:%s'%srv.server_port)
- click('Review cleanup options');page.get_by_text('Add standard items',exact=False).click();shot(2)
+ page.get_by_role('button',name='Review cleanup options',exact=True).click();page.get_by_text('Add standard items',exact=False).click();shot(2)
  assert page.locator('.pick10 input:checked').count()==3
  click('Check plan');page.locator('.aside10 input[type=text]').fill('ENABLE')
  click('Enable writes and check plan')

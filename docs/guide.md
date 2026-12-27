@@ -4,9 +4,15 @@
 
 ## Overview
 
-**Scan now** starts a full scan of the displayed scope. **Scan options** opens the scope selector and quick scan. If you have an active selection, review the warning before starting a new scan. Scanning does not run cleanup.
+**Scan now** starts a full scan of the displayed scope. The arrow beside it (**Scan options**) opens the scope selector and quick scan. If you have an active selection, review the warning before starting a new scan. Scanning does not run cleanup.
 
-**0 B** means the displayed analysis found no estimated savings. Check the partial analysis notice before drawing conclusions. Open **Largest areas → All** to see protected or ineligible data. **More categories** opens the expanded disk map. Select any category in its size list to inspect the files, including categories too small to label on the map.
+**0 B** means the displayed analysis found no estimated savings. Check the partial analysis notice before drawing conclusions. Open **Largest areas → View all** to see protected or ineligible data. Select the recovery estimate to review cleanup options. A completed scan with no eligible items also lets you open the review by clicking the recovery text.
+
+The five overview tiles use a fixed layout for readability. Read their byte counts for usage. **Expand** or **Other categories** opens the proportional disk map. Select any category in its size list to inspect the files, including categories too small to label on the map.
+
+The bars in **Largest areas** compare each row with the largest area. These service groups can use a different classification from the disk map. Do not add the two totals. Select a row to inspect that area.
+
+Open **View result** to revisit the latest cleanup. Its measured change in free space can also reflect other activity on the disk. Expand the scan details at the bottom to see errors, skips, reserved space and a comparison with an earlier scan if available.
 
 ## Read the first scan
 

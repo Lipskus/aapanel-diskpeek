@@ -1,29 +1,28 @@
 <div class="w10" v-if="tab==='home'">
 <div v-if="w.ready&&w.paged" class="note">{{tr('Partial analysis')}} · {{num(w.checked)}} {{tr('Files')}} · {{tr('Only loaded results are shown.')}}</div>
 <div class="hero rcHome">
+ <button class="plain scopeRC" @click="go('history')" :title="date(job.created)">
+  <span class="driveRC"><Ico n="HardDrive" :s="32"/></span>
+  <span><b>{{tr(job.root==='/'?'Root filesystem':'Scan scope')}} <code dir="ltr" :title="job.root">{{job.root}}</code></b>
+   <small><Ico :n="job.state==='done'?'CheckCircle':'Info'" :s="15"/> {{tr(job.mode==='quick'?'Quick scan':job.state==='done'?'Full scan':state[job.state])}} · {{w.age}} · {{job.elapsed}} s</small></span>
+ </button>
+ <div class="summaryRC">
+  <Ico :n="w.clearScan?'CheckCircle':w.error?'Info':'Brush'" :s="32"/>
+  <div><h2>{{tr(ux.running?'Plan in progress':w.clearScan?'No cleanup candidates':w.sel.length?'Selected':'Estimated recovery')}}</h2>
+   <button v-if="ux.running" class="plain" @click="w.resume">{{tr('Show progress')}}</button>
+   <button v-else-if="w.current" class="plain big" :aria-label="tr('Review cleanup options')" :title="tr('Review cleanup options')" @click="w.analyze(true,false)">
+    <template v-if="w.clearScan">0 B {{tr('recoverable')}} · {{num(w.areas.length)}} {{tr('areas checked')}}</template>
+    <template v-else-if="w.error">{{tr(w.error)}}</template>
+    <template v-else-if="w.ready"><strong>{{bytes(w.sel.length?w.estimate:w.dashboardTotal)}}</strong> · <span>{{tr('Review cleanup options')}}</span> <Ico n="ArrowRight"/></template>
+    <template v-else>{{tr('Checking potential savings')}}</template>
+   </button>
+   <button class="plain" v-else @click="go('areas')">{{tr('A successful full scan is required.')}}</button>
+  </div>
+ </div>
  <div class="scanAction">
   <button class="green scanNow" :disabled="active||busy||ux.running||!boot.roots.length" @click="scanNow"><Ico n="Scan" :s="26"/>{{tr('Scan now')}}</button>
-  <button class="plain scanOptions" :disabled="busy||ux.running" @click="modal='scan'"><Ico n="Settings" :s="14"/>{{tr('Scan options')}} · <b dir="ltr" :title="scope">{{scope}}</b><Ico n="ChevronDown" :s="14"/></button>
+  <button class="green scanOptions" :disabled="busy||ux.running" :aria-label="tr('Scan options')" :title="tr('Scan options')" @click="modal='scan'"><Ico n="ChevronDown" :s="23"/></button>
  </div>
- <div class="recovery">
-  <h2><Ico :n="w.ready&&!w.snapshot.length&&!w.paged?'CheckCircle':'Brush'" :s="19"/>{{tr(w.sel.length?'Selected':'Estimated recovery')}}</h2>
-  <button class="plain big" :disabled="!w.ready||ux.running" @click="w.analyze(true,true)">{{w.ready&&!ux.running?bytes(w.sel.length?w.estimate:w.dashboardTotal):ux.running?tr('In progress'):w.loading?tr('Checking…'):'—'}}</button>
-  <small v-if="w.ready&&w.snapshot.length">{{tr('Items')}} · {{num(w.sel.length||w.snapshot.length)}}</small>
-  <small v-else>{{ux.running?tr('In progress'):w.error?tr(w.error):!w.current?tr('A successful full scan is required.'):w.ready?tr(w.paged?'Only loaded results are shown.':'No cleanup candidates found.'):tr('Checking potential savings')}}</small>
- </div>
- <div class="breakdown" v-if="w.ready&&w.snapshot.length">
-  <div class="row"><i class="sq"></i>{{tr('Standard cleanup')}}<em></em><b>{{bytes(w.dashboardSafe)}}</b></div>
-  <div class="meter" :style="{background:w.dashboardTotal?'#f5aa36':''}"><b :style="{width:pct(w.dashboardSafe,w.dashboardTotal)+'%'}"></b></div>
-  <div class="row"><i class="sq orange10"></i>{{tr('Requires your decision')}}<em></em><b>{{bytes(w.dashboardTotal-w.dashboardSafe)}}</b></div>
- </div>
- <div class="breakdown" v-else>
-  <div class="row"><Ico n="Layers" :s="16"/>{{tr('Areas analyzed')}}<em></em><b>{{w.areas.length}}</b></div>
-  <div class="row"><Ico n="Files" :s="16"/>{{tr('Files')}}<em></em><b>{{num(job.count)}}</b></div>
- </div>
- <button v-if="ux.running" class="green reviewHome" @click="w.resume">{{tr('Show progress')}}</button>
- <button v-else-if="w.current" class="reviewHome" @click="w.analyze(true,false)"><Ico n="Brush" :s="18"/>{{tr('Review cleanup options')}}<Ico n="ArrowRight"/></button>
- <button v-else class="reviewHome" @click="go('areas')">{{tr('View details')}}<Ico n="ArrowRight"/></button>
 </div>
 <div v-if="w.ready&&w.cards.length" class="cards15"><button v-for="g in w.cards" @click="w.analyze(true,!g.safe,g.id)"><Ico :n="g.icon"/>{{tr(g.name)}} · {{g.rows.length}}<em></em><b class="accent">{{bytes(g.value)}}</b></button></div>
-<div v-if="w.task&&!ux.running" class="row wrap last10"><Ico n="History"/>{{tr('Last cleanup')}} · {{date(w.task.created)}} · {{tr(ux.states[w.task.state])}}<em></em><b>{{w.measure(w.delta)}}</b><button @click="w.resume">{{tr('View result')}}</button></div>
 </div>

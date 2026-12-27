@@ -31,7 +31,7 @@ with sync_playwright() as pw:
  click('Cleanup disabled');page.locator('.dialog input').fill('ENABLE');click('Enable writes')
  click('Cleanup enabled');page.locator('.dialog input').fill('DISABLE');click('Disable writes')
  page.locator('.write12').filter(has_text='Cleanup disabled').wait_for()
- click('Review cleanup options')
+ page.get_by_role('button',name='Review cleanup options',exact=True).click()
  click('Retention and recovery target')
  page.get_by_label('Keep per series').select_option('5')
  page.get_by_text('Over 30 days · keep 5 per series',exact=False).wait_for()

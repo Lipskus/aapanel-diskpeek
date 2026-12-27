@@ -1,7 +1,7 @@
 name: Publish DiskPeek
 on:
   push:
-    branches: [main, 'release/1.0.0-rc.1']
+    branches: [main, 'release/1.0.0-rc.2']
     paths: [dist/diskpeek.zip, .github/workflows/release.yml]
   workflow_dispatch:
 permissions:
@@ -9,7 +9,7 @@ permissions:
 concurrency: diskpeek-release
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.0.0-rc.1'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.0.0-rc.2'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

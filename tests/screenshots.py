@@ -25,10 +25,14 @@ scan()
 op('options',options=json.dumps(dict(enabled=True,root=str(f))),confirm='ENABLE')
 errors=[]
 prompt=False
+overview=True
 def route(request):
  if 's=updates' in request.request.url:
   request.fulfill(json=dict(ok=True,data=dict(current=version,mode='notify',enabled=False,available=prompt,latest=future if prompt else version,checked=int(time.time()))))
   return
+ if overview and request.request.resource_type=='document':
+  resp=request.fetch()
+  return request.fulfill(response=resp,body=resp.text().replace('<body style="background:#edf1f5">','<body><div class="layui-layer"><div class="layui-layer-title">DiskPeek</div><button class="layui-layer-close"></button>')+'</div>')
  response=request.fetch()
  result=response.json()
  if result.get('code')=='busy':return request.fulfill(response=response)
@@ -39,6 +43,21 @@ def route(request):
   job=data['job']
   disk=job['disk']
   data['measurements']=[dict(device=disk['device'],total=disk['total'],ts=job['created']-43200*(12-i),used=disk['used']-v*1024**2) for i,v in enumerate([256,222,265,215,203,160,144,167,122,80,74,32])]
+ if overview:
+  data=result['data']
+  post=request.request.post_data or ''
+  if 's=bootstrap' in request.request.url:
+   gib=1024**3
+   now=int(time.time())-33*60
+   for j in [data['job'],*data['history']]:
+    j.update(created=now,elapsed=26,bytes=int(18.96*gib),categories={k:int(v*gib) for k,v in zip(['System','Containers','Database software','Websites','Other','Databases','Logs','PHP','aaPanel'],[5.39,3.71,3.17,2.05,1.5,1.4,.85,.55,.34])})
+    j['disk'].update(total=int(71.61*gib),used=int(19.22*gib),free=int(52.37*gib),reserve=16*1024**2,inode=4.72)
+    for a in j['areas']:
+     a.update(size=int(gib*dict(db=4.3,docker=3.71,system=2.36,panel=991/1024,php=477/1024).get(a['id'],.1)),count=10)
+   data['measurements']=[dict(device=disk['device'],total=disk['total'],ts=now-86400*(6-i),used=int(v*gib)) for i,v in enumerate([20.86,20.86,20.86,20.86,19.22,19.22])]
+  if 'operation=status' in post:
+   data['task']=dict(id='demo',wizard=True,state='done',created=int(time.time())-10000,steps=[],before=0,after=int(1.68*1024**3))
+  if 'wiz_files' in post or 'wiz_images' in post:data.update(rows=[],stats={})
  request.fulfill(response=response,body=json.dumps(result).replace(str(f)+'/', '/').replace(str(f),'/'))
 def capture(name):
  page.mouse.move(0,0)
@@ -61,9 +80,18 @@ with sync_playwright() as pw:
  page.set_default_timeout(8000)
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.route('**/plugin?**',route)
+ page.route('http://127.0.0.1:%s/'%srv.server_port,route)
+ page.set_viewport_size(dict(width=1586,height=992))
+ page.add_init_script("localStorage.setItem('diskpeek.ui.max','1')")
  page.goto('http://127.0.0.1:%s'%srv.server_port)
- page.locator('.cards15 button').first.wait_for()
+ page.get_by_text('No cleanup candidates',exact=True).wait_for()
+ page.locator('.lastRC').wait_for()
  capture('overview')
+ overview=False
+ page.unroute('http://127.0.0.1:%s/'%srv.server_port,route)
+ page.set_viewport_size(dict(width=1420,height=1000))
+ page.reload()
+ page.locator('.cards15 button').first.wait_for()
  nav('plan')
  page.get_by_text('Add standard items').first.click()
  capture('cleanup')

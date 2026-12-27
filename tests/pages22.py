@@ -21,7 +21,7 @@ with sync_playwright() as pw:
  page.route('**/plugin?**',route)
  page.goto('http://127.0.0.1:%s'%srv.server_port)
  page.get_by_text('Partial analysis',exact=False).wait_for()
- page.get_by_text('Review cleanup options',exact=True).click()
+ page.get_by_role('button',name='Review cleanup options',exact=True).click()
  def click(t):page.get_by_text(t,exact=True).first.click()
  assert calls and set(calls)=={0},calls
  click('Add standard items (300)')

@@ -39,7 +39,7 @@ with sync_playwright() as pw:
  errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
  page.goto('http://127.0.0.1:%s'%srv.server_port)
  def click(t):page.get_by_text(t,exact=True).first.click()
- click('Review cleanup options')
+ page.get_by_role('button',name='Review cleanup options',exact=True).click()
  page.get_by_text('Add standard items').wait_for()
  click('Next files');page.get_by_text('File page 2',exact=False).wait_for()
  click('Previous files');page.get_by_text('File page 1',exact=False).wait_for()

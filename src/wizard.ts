@@ -180,7 +180,14 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
   get areaRows(){return (w.areaMode==='skipped'?w.excluded:w.rows).filter(x=>x.area===w.area?.id)},
   areaView(){w.areaMode='all';w.areaLimit=50;setTimeout(()=>{const host=document.querySelector('#diskpeek02');if(host&&host.clientWidth<=980)host.shadowRoot?.querySelector('.areaDetail15')?.scrollIntoView({block:'start'})},30)},
   imagePlan(x){
-   w.preview=null;w.choose(true,'docker');w.search=x.key
+   w.preview=null
+   if(!w.selected(x)){w.choose(true,'docker');w.search=x.key;return}
+   w.choose(true);w.pane=false
+   setTimeout(()=>{
+    const box=document.querySelector('#diskpeek02')?.shadowRoot?.querySelector<HTMLDetailsElement>('.selected27')
+    if(!box)return
+    box.open=true;box.querySelector('summary')?.focus({preventScroll:true});box.scrollIntoView({block:'center'})
+   },90)
   },
   inspect(id){w.focus=id;w.pane=true;w.search='';w.mode='all';w.limit=100;w.preview=null;w.reveal()},
   reveal(){setTimeout(()=>{const root=document.querySelector('#diskpeek02')?.shadowRoot||document;const node=root.querySelector<HTMLElement>('.pick10.focused');if(!node)return;const box=node.parentElement;if(box)box.scrollTop+=node.getBoundingClientRect().top-box.getBoundingClientRect().top-50

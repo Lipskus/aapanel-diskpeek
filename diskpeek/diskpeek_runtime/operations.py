@@ -97,7 +97,7 @@ def recover(e,key,action):
     finally:os.close(fd)
     return rec
 def eligible(row,image,options,manual=False):
-    require(image and image['refs']==0 and row['key']==image['fullId'] and image['name']==row['path'] and image['unique']==row['unique'],'Image ID, tag or references changed.')
+    require(image and type(image.get('refs')) is int and image['refs']==0 and row['key']==image['fullId'] and image['name']==row['path'] and image['unique']==row['unique'],'Image ID, tag or references changed.')
     require(re.fullmatch('sha256:[a-f0-9]{64}',row['key']) and row.get('digest')==image.get('digest'),'Image identity not confirmed.')
     dig=image.get('digest') or []
     require(all(re.fullmatch(r'[^\s@]+@sha256:[a-f0-9]{64}',d) for d in dig),'Invalid repository ID.')
@@ -147,7 +147,12 @@ def taskstate(e):
             with e.c.lock(e.p('execution.lock'),False):
                 t=replay(e,e.c.read(e.p('execution.json')))
                 if t['state'] in ('queued','running'):
-                    t.update(state='interrupted',note='Check last action. No retry performed.')
+                    for row in t.get('steps',[]):
+                        if row.get('status') in ('Running','Checking'):
+                            row.update(status='Checking',result='Unknown outcome · verify manually')
+                        elif row.get('status')=='Pending':
+                            row.update(status='Skipped')
+                    t.update(state='interrupted',finished=time.time(),note='Check last action. No retry performed.')
                     durable(e,e.p('execution.json'),t)
         except BlockingIOError:pass
     if t and t.get('state')=='interrupted' and not t.get('archived'):
@@ -208,7 +213,7 @@ def options(e,a):
     for k in ('at','weekly'):
         v=raw.get(k,new[k]);require(re.fullmatch('(?:[01][0-9]|2[0-3]):[0-5][0-9]',v),'Invalid time.');new[k]=v
     new['root']=raw.get('root',new['root'])
-    if new['schedule'] or 'root' in raw:require(new['root'] in [x['path'] for x in e.roots()],'Unsupported scheduled directory.')
+    if new['schedule'] or new['root']!=old['root']:require(new['root'] in [x['path'] for x in e.roots()],'Unsupported scheduled directory.')
     for k in ('exclude','protectedTags'):
         values=raw.get(k,new[k])
         require(isinstance(values,list) and len(values)<=100 and all(isinstance(s,str) and 0<len(s)<512 for s in values),'Check rules.')

@@ -21,7 +21,7 @@ with sync_playwright() as pw:
   if 's=updates' not in r.request.url:return r.continue_()
   action=urllib.parse.parse_qs(r.request.post_data)['actionName'][0]
   calls.append(action)
-  r.fulfill(json={'ok':True,'data':dict(current='0.25.0',retention=action=='keep_two',mode={'enable':'auto','disable':'manual'}.get(action,'notify'),enabled=action=='enable',available=action in ('startup','check'),latest='0.26.0' if action in ('startup','check') else '0.25.0',checked=1798374312)})
+  r.fulfill(json={'ok':True,'data':dict(current='0.27.0',retention=action=='keep_two',mode={'enable':'auto','disable':'manual'}.get(action,'notify'),enabled=action=='enable',available=action in ('startup','check'),latest='0.28.0' if action in ('startup','check') else '0.27.0',checked=1798374312)})
  page.route('**/plugin?**',route)
  page.goto('http://127.0.0.1:%s'%srv.server_port)
  page.evaluate("document.documentElement.className='dark'")

@@ -35,6 +35,11 @@ with sync_playwright() as pw:
   page.locator('[data-nav=areas]:enabled').wait_for()
   assert page.locator('[data-nav=home]').inner_text().strip()==d['Overview'],key
   assert 'hidden-demo' not in page.locator('.dp').inner_text()
+  assert 'EXECUTE' in d['Approve the entire plan. Type EXECUTE'] and 'ENABLE' in d['Type ENABLE']
+  assert d['Estimated recovery'] in page.locator('.hero h2').inner_text()
+  page.locator('[data-nav=plan]').click()
+  page.locator('.stage10-2').wait_for()
+  assert d['Check plan'] in page.locator('.select18 .green').inner_text()
   assert page.locator('.dp').get_attribute('dir')==('rtl' if key in ['ar','fa'] else 'ltr')
   page.locator('.dp:not(.dark)').wait_for()
   page.evaluate("document.documentElement.classList.add('dark')")

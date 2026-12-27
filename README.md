@@ -17,7 +17,7 @@
 
 ## Compatibility
 
-**Tested with aaPanel 8.0.x** on Ubuntu 24.04 LTS. The reported panel version was 8.0.9. Live use was confirmed for DiskPeek 0.22. The 0.25 checks use isolated Linux fixtures and Chromium. Other 8.0.x builds have not been individually verified.
+**Tested with aaPanel 8.0.x** on Ubuntu 24.04 LTS. The reported panel version was 8.0.9. Live use was confirmed for DiskPeek 0.22. The 0.27 checks use isolated Linux fixtures and Chromium. Other 8.0.x builds have not been individually verified.
 
 ## Install or update
 
@@ -56,7 +56,7 @@ The updater requires outbound HTTPS to GitHub, a standard root-owned aaPanel ins
 
 ![Update preferences](docs/images/about.png)
 
-[Preview the startup prompt with a simulated future version](docs/images/update-prompt.png) · [Audit follow-up and validation limits](docs/releases/audit-0.22.md)
+[Preview the startup prompt with a simulated future version](docs/images/update-prompt.png) · [UX audit and validation limits](docs/releases/audit-0.27.md)
 
 ### Update backups
 

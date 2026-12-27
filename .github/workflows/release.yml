@@ -36,7 +36,7 @@ jobs:
           previous=$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD^)
           git show "$previous:dist/diskpeek.zip" > tests/previous/diskpeek.zip
           cd tests
-          for test in retention25.py inspect25.py lock22.py update16.py audit21.py areas_test.py about.py keyboard18.py wizard_test.py recognition16.py stability18.py release1415.py pages22.py export23.py load22.py pair22.py locales.py; do
+          for test in rules27.py upgrade27.py ux27.py resilience27.py retention25.py inspect25.py lock22.py update16.py audit21.py areas_test.py about.py keyboard18.py wizard_test.py recognition16.py stability18.py release1415.py pages22.py export23.py load22.py pair22.py locales.py; do
             echo "Running $test"
             python "$test"
           done

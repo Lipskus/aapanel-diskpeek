@@ -84,16 +84,20 @@ def docker():
             raw=res.read(16*1024*1024+1)
             if len(raw)>16*1024*1024:raise ValueError()
             data=json.loads(raw)
+            # Missing reference information is never equivalent to zero users.
+            if not isinstance(data,dict) or any(k not in data or (data[k] is not None and not isinstance(data[k],list)) for k in ('Images','Containers')):
+                return dict(unavailable='Incomplete Docker data. Refresh to try again.')
         images=[];containers=[];volumes=[];cache=[]
-        def size(n):return n if isinstance(n,int) and n>=0 else None
+        def size(n):return n if type(n) is int and n>=0 else None
         refs=Counter()
         for x in data.get('Containers') or []:
-            refs[x.get('ImageID')]+=1
+            if not x.get('ImageID'):return dict(unavailable='Incomplete Docker data. Refresh to try again.')
+            refs[x['ImageID']]+=1
             containers.append(dict(imageKey=x.get('ImageID'),name=(x.get('Names') or [x['Id']])[0].lstrip('/'),id=x['Id'][:12],info=x.get('Image'),size=size(x.get('SizeRw')),status=x.get('State') or '—',project=(x.get('Labels') or {}).get('com.docker.compose.project','—')))
         seen=set()
         for x in data.get('Images') or []:
             key=x['Id']
-            if key in seen:continue
+            if key in seen:return dict(unavailable='Incomplete Docker data. Refresh to try again.')
             seen.add(key)
             total=size(x.get('Size'));shared=size(x.get('SharedSize'))
             count=size(x.get('Containers'))

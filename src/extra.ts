@@ -5,6 +5,7 @@ export function extras(api,job,boot,rev,go){
   data:{alerts:[],quarantine:[],events:[],options:{}},o:null,section:'General',busy:false,msg:'',dialog:'',word:'',rebuild:false,key:'',target:'',idx:0,groups:null,verified:null,scope:1,path:'',min:1,exclude:'',tags:'',
   words:{unlock:'ENABLE',lock:'DISABLE',execute:'EXECUTE',restore:'RESTORE',purge:'DELETE',options:'ENABLE',verify:'COMPARE'},
   states:{queued:'Queued',running:'In progress',done:'Completed',review:'Needs review',interrupted:'Interrupted',stopped:'Stopped'},
+  get missingRoot(){return !!u.o&&!boot.value.roots.some(x=>x.path===u.o.root)},
   get dirty(){return !!u.o&&(JSON.stringify(u.o)!==JSON.stringify(u.data.options)||u.exclude!==(u.data.options.exclude||[]).join('\n')||u.tags!==(u.data.options.protectedTags||[]).join('\n'))},
   discard(){u.o=JSON.parse(JSON.stringify(u.data.options));u.exclude=u.o.exclude.join('\n');u.tags=u.o.protectedTags.join('\n');u.msg=''},
   get q(){return u.data.quarantine.find(r=>r.id===u.key)||u.data.quarantine[0]},
@@ -45,7 +46,6 @@ export function extras(api,job,boot,rev,go){
     if(u.o&&['lock','unlock'].includes(op))u.o.enabled=r.options.enabled
     if(!u.o||op==='options'){
      u.o=JSON.parse(JSON.stringify(r.options));u.exclude=(u.o.exclude||[]).join('\n');u.tags=(u.o.protectedTags||[]).join('\n')
-     if(!boot.value.roots.some(x=>x.path===u.o.root))u.o.root=boot.value.roots[0]?.path
     }
     u.msg=({options:'Settings saved. Plans must be checked again.',restore:'File restored.',purge:'File permanently deleted.',stop:'Stop requested.'})[op]||''
    }catch(e){if(op==='options'){

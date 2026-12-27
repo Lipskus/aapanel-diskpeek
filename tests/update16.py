@@ -27,5 +27,5 @@ assert api('operations')['options']['warn']==77
 assert api('operations',operation='baseline',job=j['id'])['baseline']==j['id']
 assert version in api('report')['text']
 assert api('browse',view='tree')['rows']
-print('0.23 to 0.25 state OK')
+print('Previous build to',version,'state OK')
 shutil.rmtree(tmp)

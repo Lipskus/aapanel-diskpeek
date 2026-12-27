@@ -59,7 +59,7 @@ const requestOnce=async(method:string,params:any)=>{
   let r:any=await Promise.race([send(),deadline])
   if(typeof r==='string')r=JSON.parse(r)
   if(r?.data?.ok!==undefined)r=r.data
-  if(!r?.ok)throw Object.assign(Error(r?.error||r?.msg||'Check aaPanel session.'),{code:r?.code})
+  if(!r?.ok)throw Object.assign(Error(tr(r?.error||r?.msg||'Check aaPanel session.')),{code:r?.code})
   if(method==='bootstrap')setLanguage(r.data.language)
   return r.data
  }catch(e){
@@ -162,6 +162,12 @@ const app=createApp({render,setup(){
    const method=tab.value==='docker'?'docker_stats':tab.value
    const data=await api(method,{job:job.value.id,path,page:offset,...(method==='compare'&&hist.chosen.length?{before:hist.chosen[0],after:hist.chosen[1]}:{})})
    if(n!==seq)return
+   if(method==='docker_stats'&&!data?.unavailable&&
+      (!['images','containers','volumes','projects','cache'].every(k=>Array.isArray(data?.[k]))||
+       data.images.some(x=>!x||typeof x.fullId!=='string'||typeof x.name!=='string'))){
+     serviceNote.value=tr('Incomplete Docker data. Refresh to try again.')
+     return
+   }
    if(data.unavailable)serviceNote.value=data.unavailable
    else {
     svc.value=data
@@ -299,9 +305,13 @@ const app=createApp({render,setup(){
      setTimeout(()=>{if(n!==seq)return;const sc=el.querySelector('.results .scroll');if(sc&&top>=0)sc.scrollTop=top;const node=el.querySelector<HTMLElement>('[data-item="'+target+'"] .name');node?.focus({preventScroll:true});node?.scrollIntoView({block:'nearest'})},45)
     }else if(el.clientWidth>850&&data.rows?.length)show(data.rows[0])
     else detail.value=null
-   }}catch(e){if(n===seq)fail(e)}finally{if(n===seq)loading.value=false}
+   }}catch(e){if(n===seq){gen++;detail.value=null;list.value={rows:[],count:0};fail(e)}}finally{if(n===seq)loading.value=false}
  }
- function filter(){clearTimeout(searchTimer);page.value=0;searchTimer=setTimeout(fetchRows,350)}
+ function resetFilters(){
+  q.value=kind.value=owner.value=minimum.value=ext.value=since.value=areaFilter.value=partFilter.value=''
+  outside.value=false;extra.value=false;page.value=0;clearTimeout(searchTimer);fetchRows()
+ }
+ function filter(){clearTimeout(searchTimer);gen++;detail.value=null;page.value=0;searchTimer=setTimeout(fetchRows,350)}
  function files(k,area='',protectedOnly=false,part=''){go('files',true);partFilter.value=part;outside.value=protectedOnly;areaFilter.value=area;kind.value=k;fetchRows()}
  function folder(n){tab.value='tree';kind.value=owner.value=minimum.value=ext.value=since.value='';parent.value=n||1;page.value=0;q.value='';detail.value=null;gen++;fetchRows()}
  async function show(row){const token=++gen;try{const d=await api('details',{item:row.id,job:job.value.id});if(gen===token){detail.value=d;if(el.clientWidth<=850)el.querySelector("main")?.scrollTo(0,0)}}catch(e){fail(e)}}
@@ -321,7 +331,7 @@ const app=createApp({render,setup(){
    }catch(e){if(n===reportSequence)fail(e)}finally{if(n===reportSequence)reportBusy.value=false}
  }
  function download(){if(!output.value||reportBusy.value)return;downloadFile(job.value.id.slice(0,8)+'-'+privacy.value,format.value,output.value)}
-  async function clipboard(path){try{await navigator.clipboard.writeText(path);copy.value='Copied';setTimeout(()=>copy.value='',1800)}catch{window.prompt('Copy path',path)}}
+  async function clipboard(path){try{await navigator.clipboard.writeText(path);copy.value='Copied';setTimeout(()=>copy.value='',1800)}catch{window.prompt(tr('Copy path'),path)}}
  let dialogOrigin:any
  watch(()=>modal.value||ux.dialog,(val,old)=>{
   if(val&&!old)dialogOrigin=shadow.activeElement
@@ -343,7 +353,7 @@ const app=createApp({render,setup(){
  })
  init().then(()=>{if(boot.value.roots.length)up.startup()})
  onUnmounted(()=>{disposed=true;controllers.forEach(c=>c.abort());shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
- return {...shell,returnView,originNames,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,filter,files,folder,show,ordering,preview,download,clipboard}
+ return {...shell,returnView,originNames,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,resetFilters,filter,files,folder,show,ordering,preview,download,clipboard}
 }})
 app.component('Ico',(props:any)=>h(icons[props.n],{size:props.s||16,strokeWidth:1.9}))
 app.mount(el)

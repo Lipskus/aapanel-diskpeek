@@ -11,6 +11,9 @@ class Handler(BaseHTTPRequestHandler):
   body=json.dumps(raw).encode();self.send_response(200);self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
  def do_GET(self):
   seen.append(('GET',self.path))
+  if len(seen)>2:
+   self.respond(dict(Images=[dict(Id=key,Containers=0)]))
+   return
   self.respond(dict(Images=[dict(Id=key,RepoTags=[],RepoDigests=[],Size=20000,SharedSize=1200,Containers=0),dict(Id='sha256:'+'2'*64,RepoTags=['live:v1'],Size=400,SharedSize=0,Containers=0)],Containers=[dict(Id='a'*64,Names=['/stopped'],ImageID='sha256:'+'2'*64,State='exited')],Volumes=[dict(Name='data')]))
  def do_DELETE(self):
   seen.append(('DELETE',self.path));self.respond([dict(Deleted=key)])
@@ -32,5 +35,6 @@ with tempfile.TemporaryDirectory(dir='/tmp') as td:
     except ValueError:pass
    m.remove_image(key)
    assert seen==[('GET','/system/df'),('DELETE','/images/'+key+'?force=false&noprune=true')],seen
+   assert 'unavailable' in m.docker()
   finally:srv.shutdown()
  print('Only selected image, no force/prune. Stopped container protected.')

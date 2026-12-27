@@ -92,6 +92,9 @@ with tempfile.TemporaryDirectory() as work:
     rejects(lambda:u.deploy(e,v,'',digest(data),False))
     info=u.ROOT/'info.json'
     info.write_text(json.dumps(dict(name='diskpeek',versions='0.19.0')))
+    with patch.object(u.shutil,'disk_usage',return_value=types.SimpleNamespace(free=1024)):
+        assert '64 MiB' in u.handle(e,'install',v)['error']
+        assert u.installed()=='0.19.0'
     assert u.handle(e,'check')['available']
     assert u.handle(e,'daily')['error'] and u.installed()=='0.19.0'
     assert u.handle(e,'install','9.0.0')['error']

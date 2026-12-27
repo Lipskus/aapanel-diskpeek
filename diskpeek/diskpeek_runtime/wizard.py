@@ -167,6 +167,8 @@ def check_file(e,r,opts,opened,pkgs,remove=False,state=None):
             if k=='backup':
                 e.ops.module('integrity').verify(fd,name,pattern,path,policy['keep'],ops)
             if k=='backup':require(path not in process_state(e),'File opened during checks.')
+            require(not e.emergency() and ops.parentstamp(fd)==r['baseline'][1],'Storage or parent directory changed.')
+            require(not ops.protect(e,path),'Protected or excluded path.')
             require(ops.stamp(os.stat(name,dir_fd=fd,follow_symlinks=False))==r['identity'],'File replaced.')
             if user or serviceParent:ops.module('accounts').unlink(fd,name,s,user or delegated)
             else:os.unlink(name,dir_fd=fd)
@@ -326,7 +328,11 @@ def handle(e,j,a,inventory=None):
         advanced=any(r['group'] not in SAFE for r in steps)
         steps.sort(key=lambda r:ORDER.index(r['group']))
         doc=dict(schema=22,id=uuid.uuid4().hex,job=j['id'],advanced=advanced,steps=steps,until=time.time()+900,options=digest(opts),policy=policy)
-        ops.durable(e,path,doc)
+        with e.c.lock(e.p('api.lock'),False):
+            history=e.jobs()
+            require(not e.emergency() and not ops.busy(e) and not any(x['state'] in e.ACTIVE for x in history),'Scan or cleanup active, or insufficient space.')
+            require((e.usable(history) or {}).get('id')==j['id'] and digest(ops.cfg(e))==doc['options'],'Scan or settings changed. Check again.')
+            ops.durable(e,path,doc)
         return dict(approval=doc['id'],ttl=900,cap=cap)
     require(op=='wiz_run','Unknown action.')
     d=e.c.read(path)
@@ -339,12 +345,18 @@ def handle(e,j,a,inventory=None):
     require('backup' not in groups or a('restore')=='YES','Confirm a newer backup was tested.')
     require(not groups.intersection(LOGS) or a('retention')=='YES','Confirm log retention.')
     require(not groups.intersection({'hold','rotate','build','pyc'}),'Retired action. Analyze again.')
+    require(0<len(d['steps'])<=500 and groups.issubset(ORDER),'Invalid plan. Analyze again.')
     for r in d['steps']:r.update(status='Pending')
     key=uuid.uuid4().hex
     task=dict(id=key,approval=d['id'],job=j['id'],wizard=True,policy=d['policy'],advanced=d['advanced'],root=j['root'],disk=j['disk'],created=time.time(),state='queued',steps=d['steps'],until=d['until'],goal=max(0,min(int(a('goal','0')),10**16)))
     ops.durable(e,path,{})
     ops.durable(e,e.p('execution.json'),task)
-    ops.launch(e,'execute',key)
+    try:ops.launch(e,'execute',key)
+    except OSError:
+        task.update(state='interrupted',finished=time.time(),note='Cleanup worker could not start. No changes made.')
+        for r in task['steps']:r.update(status='Skipped')
+        ops.durable(e,e.p('execution.json'),task)
+        raise ValueError(task['note'])
     return dict(task=task)
 
 def worker(e,task):
@@ -367,7 +379,7 @@ def worker(e,task):
             k=r['group']
             r.update(status='Running')
             ops.progress(e,task,index)
-            require(k not in ('hold','rotate','build','pyc'),'Retired action.')
+            require(k in ORDER,'Retired action.')
             if k=='journal':
                 r['result']=ops.module('maintenance').perform(e,task,r,opts)
             elif k=='docker':

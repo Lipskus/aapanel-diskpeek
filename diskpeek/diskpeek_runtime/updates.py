@@ -163,6 +163,7 @@ def deploy(e, target, url, digest, auto):
     trusted()
     current = installed()
     require(version(target) > version(current), 'Only newer versions can be installed.')
+    require(shutil.disk_usage(ROOT.parent).free>=64*1024*1024,'Update requires 64 MiB free on the plugin disk.')
     data = fetch(url, LIMIT)
     work = Path(tempfile.mkdtemp(dir=str(ROOT.parent), prefix='.diskpeek-backup-' + current + '-'))
     cleanup = True

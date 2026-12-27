@@ -155,3 +155,22 @@ section,.sub{border-radius:11px;box-shadow:0 2px 6px #15243b06}section{padding:1
  .dp .dialog pre{white-space:pre-wrap;overflow-wrap:anywhere}
  .dp .facts b,.dp .keep25,.dp .image15 b{overflow-wrap:anywhere;min-width:0}
 }
+.dp .empty27{padding:18px;justify-content:center}
+.dp .selected27 summary{cursor:pointer}
+.dp .stage10-2 .pick10:focus-visible,.dp .selected27 summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dp .warn[role=alert],.dp .info10,.dp .hero small{overflow-wrap:anywhere}
+.dp :is(button,th,label,summary){overflow-wrap:anywhere}
+.dp[dir=rtl] :is(.break,.inspect25 small,.image15 b){unicode-bidi:plaintext}
+@container(max-width:700px){
+ .dp .stage10-2 .select18:has(strong){position:static}
+ .dp .stage10-2 .pick10{scroll-margin-block:14px}
+ .dp .stage10-2 .select18 strong{font-size:16px}
+ .dp .hero .stack .green,.dp .aside10 button,.dp .head18 button{height:auto;min-height:40px;white-space:normal}
+}
+@container(max-width:540px){
+ .dp .analyzer .items.files27{min-width:0;width:100%}
+ .dp .items.files27 :is(td,th):nth-child(n+3){display:none}
+ .dp .items.files27 td:nth-child(2){min-width:86px}
+ .dp .items.files27 td:first-child{width:62%}
+ .dp .items.files27 .name span{max-width:37cqw}
+}

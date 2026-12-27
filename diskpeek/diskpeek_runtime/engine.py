@@ -121,7 +121,7 @@ def scan(j):
             c.write(meta,j)
             if os.path.exists(p(job+'.stop')):raise Stop('Cancelled')
             if shutil.disk_usage(DATA).free<32*M:raise Stop('Insufficient free space')
-            if quick and now-start>15:raise Stop('Quick scan limit)')
+            if quick and now-start>15:raise Stop('Quick scan limit')
         def walk(fd,path,parent,depth):
             st=os.fstat(fd)
             row=db.execute('insert into items values(NULL,?,?,1,0,0,?,?,0,?)',(parent,safe(os.path.basename(path) or '/'),st.st_uid,int(st.st_mtime),category(path+'/'))).lastrowid
@@ -417,7 +417,7 @@ def handle(method,args):
                 repair=a('operation')=='index_repair'
                 if repair and a('confirm')!='ISOLATE':raise ValueError('Confirm index isolation.')
                 return health.inspect(runtime(),repair)
-            if a('operation') in ('wiz_images','wiz_files','wiz_item'):pass
+            if a('operation') in ('wiz_images','wiz_files','wiz_item','wiz_check'):pass
             elif a('operation').startswith('wiz_'):return wizard.handle(runtime(),j,a,inventory)
             if a('operation')=='baseline':
                 if any(x['state'] in ACTIVE for x in alljobs):raise ValueError('Wait for scan completion.')
@@ -425,7 +425,7 @@ def handle(method,args):
                 c.write(p('baseline.json'),dict(id=a('job')))
                 return dict(baseline=a('job'))
             if emergency() and a('operation') in ('verify','candidates','execute'):raise ValueError('Low plugin disk space. Leave 128 MiB free.')
-            if a('operation') not in ('wiz_images','wiz_files','wiz_item'):return ops.handle(runtime(),a,j)
+            if a('operation') not in ('wiz_images','wiz_files','wiz_item','wiz_check','candidates','verify'):return ops.handle(runtime(),a,j)
         if method=='start_scan':
             if ops.busy(runtime()):raise ValueError('Plan running.')
             if latest and latest['state'] in ACTIVE:return latest
@@ -479,7 +479,16 @@ def handle(method,args):
         if method in ('job_status','cancel_job'):
             if j.get('survey'):j['areas']=areas.local_details(runtime(),j)
             return j
-    if method=='operations':return wizard.handle(runtime(),j,a,inventory)
+    if method=='operations':
+        if a('operation') in ('candidates','verify'):
+            with c.lock(p('duplicates.lock'),False):
+                return ops.handle(runtime(),a,j)
+        if a('operation')=='wiz_check':
+            # Validate potentially slow archives and service inventories without
+            # holding the global API lock. Serialize only competing approvals.
+            with c.lock(p('validation.lock'),False):
+                return wizard.handle(runtime(),j,a,inventory)
+        return wizard.handle(runtime(),j,a,inventory)
     if method in ('sites','docker_stats','compare','diagnostics'):
         service_spec=importlib.util.spec_from_file_location('diskpeek_services',os.path.join(HERE,'services.py'))
         services=importlib.util.module_from_spec(service_spec)

@@ -2,7 +2,7 @@ name: Publish DiskPeek
 on:
   push:
     branches: [main]
-    paths: [dist/diskpeek.zip]
+    paths: [dist/diskpeek.zip, .github/workflows/release.yml]
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -32,7 +32,9 @@ jobs:
           python -m pip install -r requirements-test.txt
           python -m playwright install --with-deps chromium
           mkdir -p tests/artifacts tests/previous
-          git show HEAD^:dist/diskpeek.zip > tests/previous/diskpeek.zip
+          export DISKPEEK_OUT="$PWD/dist"
+          previous=$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD^)
+          git show "$previous:dist/diskpeek.zip" > tests/previous/diskpeek.zip
           cd tests
           for test in update16.py audit21.py areas_test.py about.py wizard_test.py recognition16.py stability18.py release1415.py; do
             python "$test"
@@ -51,6 +53,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release already exists. No changes made."
+            exit 0
+          fi
           gh release create "v$VERSION" dist/diskpeek.zip dist/SHA256SUMS \
             --target "$GITHUB_SHA" --title "DiskPeek $VERSION" \
             --notes-file "docs/releases/$VERSION.md" --latest

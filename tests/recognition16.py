@@ -1,6 +1,6 @@
 import os,zipfile,types,tempfile,sys,json
 from pathlib import Path
-base=Path(os.environ['DISKPEEK_OUT'])
+base=Path(os.getenv('DISKPEEK_OUT',Path(__file__).resolve().parents[1]/'dist'))
 with zipfile.ZipFile(base/'diskpeek.zip') as ar:
  m=types.ModuleType('identity')
  exec(ar.read('diskpeek/diskpeek_runtime/identity.py'),m.__dict__)

@@ -433,9 +433,12 @@ def handle(method,args):
             root=a('root')
             if a('subdir'):
                 if not j or j['state'] in ACTIVE:raise ValueError('Completed scan required.')
-                target=browse(j,lambda k,d='':a('subdir') if k=='item' else d,True).get('item')
-                if not target or not target['dir']:raise ValueError('Select a directory.')
-                root=target['path']
+                # Avoid child sorting, sibling ranking and NSS user lookups
+                # while holding api.lock. Only the indexed path is needed.
+                with c.database(p(j['id']+'.db')) as db:
+                    target=db.execute('select * from items where id=?',(int(a('subdir')),)).fetchone()
+                    if not target or not target['dir']:raise ValueError('Select a directory.')
+                    root=fullpath(db,j,target)
                 m=mounts()
                 if not os.path.isabs(root) or root==DATA or root.startswith(DATA+'/') or any(part in ('..','.') for part in root.split('/')) or any(x!='/' and (root==x or root.startswith(x+'/')) and m[x] not in LOCAL for x in m):
                     raise ValueError('Directory or mount unavailable.')
@@ -505,7 +508,9 @@ def handle(method,args):
         if method=='docker_stats':return ops.module('identity').decorate(runtime(),services.docker())
         if method=='sites':
             with c.database(p(j['id']+'.db')) as db:
-                if a('site'):return services.site_parts(db,j,int(a('site')))
+                if a('site'):
+                    with c.lock(p('wordpress.lock'),False):
+                        return services.site_parts(db,j,int(a('site')))
                 data=services.sites(db,j)
                 prior=None if emergency() else previous(j,alljobs)
                 if prior:

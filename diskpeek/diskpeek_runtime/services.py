@@ -28,15 +28,39 @@ def locate(db,root,path):
     return record
 
 def site_parts(db,j,key):
-    site=next((x for x in sites(db,j)['rows'] if x['id']==key),None)
-    if not site:raise ValueError('Site not found in scan.')
+    # Resolve only the requested indexed directory. Do not rebuild all sites.
+    parts=[]
+    current=key
+    while current!=1:
+        row=db.execute('SELECT name,parent,dir FROM items WHERE id=?',(current,)).fetchone()
+        if not row or not row['dir'] or len(parts)>=96 or not 0<row['parent']<current:
+            raise ValueError('Site not found in scan.')
+        parts.append(row['name'])
+        current=row['parent']
+    path=os.path.join(j['root'],*reversed(parts))
+    entries=panel_sites()
+    if not (any(target==path for _,target in entries) if entries else os.path.dirname(path)=='/www/wwwroot'):
+        raise ValueError('Site not found in scan.')
+    # The panel may run a cooperative event loop. Bound SQL work even on
+    # corrupt indexes. CROSS JOIN keeps the small subtree on the outer loop.
+    deadline=time.monotonic()+.4
+    db.set_progress_handler(lambda:time.monotonic()>=deadline,2000)
+    try:
+        return _wordpress(db,j,path)
+    except sqlite3.OperationalError as exc:
+        if 'interrupt' in str(exc).lower():raise ValueError('WordPress analysis stopped at the query limit. Open the directory in the tree.') from exc
+        raise
+    finally:
+        db.set_progress_handler(None,0)
+
+def _wordpress(db,j,path):
     groups=[]
     for name in ('uploads','plugins','themes','cache'):
-        folder=locate(db,j['root'],os.path.join(site['path'],'wp-content',name))
+        folder=locate(db,j['root'],os.path.join(path,'wp-content',name))
         if not folder:continue
         if name=='uploads':
-            sql='''WITH RECURSIVE tree(id) AS (SELECT ? UNION ALL SELECT i.id FROM items i JOIN tree t ON t.id=i.parent WHERE i.dir=1)
-            SELECT i.id,i.name,i.dir,i.size FROM items i JOIN tree t ON i.parent=t.id WHERE i.dir=0 ORDER BY i.size DESC LIMIT 10'''
+            sql='''WITH RECURSIVE tree(id) AS (SELECT ? UNION ALL SELECT i.id FROM tree t CROSS JOIN items i INDEXED BY children WHERE i.parent=t.id AND i.dir=1 AND i.id>t.id)
+            SELECT i.id,i.name,i.dir,i.size FROM tree t CROSS JOIN items i INDEXED BY children WHERE i.parent=t.id AND i.dir=0 ORDER BY i.size DESC LIMIT 10'''
         else:sql='SELECT id,name,dir,size FROM items WHERE parent=? ORDER BY size DESC LIMIT 10'
         groups.append(dict(name=name,id=folder['id'],size=folder['size'],items=[dict(x) for x in db.execute(sql,(folder['id'],))]))
     return dict(groups=groups)
@@ -65,7 +89,7 @@ def sites(db,j):
             cms='WordPress' if wp else '—',media=media['size'] if media else None,cache=cache['size'] if cache else None)
     for path,r in records.items():
         parent=os.path.dirname(path)
-        while parent not in records and parent!='/':parent=os.path.dirname(parent)
+        while parent not in records and parent!=os.path.dirname(parent):parent=os.path.dirname(parent)
         r['nested']=parent in records and parent!=path
     return dict(rows=sorted(records.values(),key=lambda x:-x['size']),missing=missing,source=source,
         total=sum(r['size'] for r in records.values() if not r['nested']))

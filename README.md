@@ -16,7 +16,11 @@
 
 <p align="center"><sub>DiskPeek 1.0 RC2 · Demo data · <a href="docs/gallery.md">14 screenshots in both themes</a></sub></p>
 
-## Testing 1.0 RC2
+## Testing 1.0 RC3
+
+This branch includes a [site analysis hotfix](docs/releases/1.0.0-rc.3.md). Use the [branch ZIP](dist/diskpeek.zip) for manual testing. The screenshots and published release below document RC2.
+
+## Published preview 1.0 RC2
 
 [Download RC2](https://github.com/Lipskus/aapanel-diskpeek/releases/download/v1.0.0-rc.2/diskpeek.zip) · [RC1 audit and verification limits](docs/releases/audit-1.0.0-rc.1.md)
 

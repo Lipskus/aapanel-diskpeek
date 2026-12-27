@@ -46,9 +46,14 @@ with sync_playwright() as pw:
  assert '· 4' in page.locator('[data-nav=plan]').inner_text()
  page.locator('[data-nav=areas]').click()
  page.locator('select[aria-label="Specialized view"]').select_option('backup')
- tr=page.locator('.diag tbody tr').last;tr.focus();page.keyboard.press('Enter')
- page.wait_for_timeout(200)
- assert '20260101' in page.locator('.diag .side').first.inner_text()
+ # Equal-sized archives have no guaranteed directory order. Exercise a
+ # real selection change, then verify the exact file opened by Enter.
+ for day in ('20260201','20260101'):
+  name='site_example_'+day+'_003314.tar.gz'
+  row=page.locator('.diag tbody tr').filter(has_text=name)
+  row.press('Enter')
+  page.locator('.diag .side h2').filter(has_text=name).wait_for()
+  assert row.evaluate("node=>node.classList.contains('chosen')")
  page.get_by_text('Scan',exact=True).first.focus();page.keyboard.press('Enter')
  page.wait_for_timeout(100)
  assert page.locator('.dialog').first.evaluate('e=>e.getRootNode().activeElement===e')

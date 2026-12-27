@@ -37,6 +37,7 @@ jobs:
           git show "$previous:dist/diskpeek.zip" > tests/previous/diskpeek.zip
           cd tests
           for test in lock22.py update16.py audit21.py areas_test.py about.py keyboard18.py wizard_test.py recognition16.py stability18.py release1415.py pages22.py export23.py load22.py pair22.py locales.py; do
+            echo "Running $test"
             python "$test"
           done
       - name: Validate version and archive

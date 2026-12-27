@@ -2,6 +2,12 @@
 
 [Installation](../README.md#install-or-update) · [Screenshots](gallery.md) · [Recovery](recovery.md)
 
+## Overview
+
+**Scan now** starts a full scan of the displayed scope. **Scan options** opens the scope selector and quick scan. If you have an active selection, review the warning before starting a new scan. Scanning does not run cleanup.
+
+**0 B** means the displayed analysis found no estimated savings. Check the partial analysis notice before drawing conclusions. Open **Largest areas → All** to see protected or ineligible data. **More categories** opens the expanded disk map. Select any category in its size list to inspect the files, including categories too small to label on the map.
+
 ## Read the first scan
 
 1. Choose the mount or directory. A quick scan is a limited preview. A completed full scan builds the index used by cleanup. Choose the root scope for Docker and local journal checks.

@@ -27,6 +27,10 @@ with tempfile.TemporaryDirectory() as tmp:
  common.write(adapter.p('options.json'),dict(enabled=False,warn=73))
  data=(Path(os.getenv('DISKPEEK_OUT','../dist'))/'diskpeek.zip').read_bytes()
  target=json.loads(zipfile.ZipFile(Path(os.getenv('DISKPEEK_OUT','../dist'))/'diskpeek.zip').read('diskpeek/info.json'))['versions']
+ if '-rc.' in target:
+  from fixture_release import stable_archive
+  data,target=stable_archive(data)
+  print('Simulating a later stable release, RC installation tested separately')
  asset=dict(name='diskpeek.zip',browser_download_url='https://github.com/'+old.REPO+'/releases/download/v'+target+'/diskpeek.zip',state='uploaded',digest='sha256:'+hashlib.sha256(data).hexdigest())
  def fetch(url,limit):
   assert url in (old.API,asset['browser_download_url'])

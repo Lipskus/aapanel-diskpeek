@@ -1,8 +1,8 @@
 from fixture_wizard import *
 setup()
 version=json.loads((base/'info.json').read_text())['versions']
-major,minor,_=version.split('.')
-future=f'{major}.{int(minor)+1}.0' 
+major,minor,_=version.split('-')[0].split('.')
+future=version.split('-')[0] if '-rc.' in version else f'{major}.{int(minor)+1}.0' 
 api('operations',operation='options',options=json.dumps(dict(root=str(f))))
 assert not api('updates',actionName='status')['available']
 assert not plugin.updates(types.SimpleNamespace(actionName='daily'))['ok']

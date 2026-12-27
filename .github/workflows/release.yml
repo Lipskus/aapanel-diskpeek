@@ -1,7 +1,7 @@
 name: Publish DiskPeek
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/1.0.0-rc.1']
     paths: [dist/diskpeek.zip, .github/workflows/release.yml]
   workflow_dispatch:
 permissions:
@@ -9,7 +9,7 @@ permissions:
 concurrency: diskpeek-release
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/1.0.0-rc.1'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,26 +33,38 @@ jobs:
           python -m playwright install --with-deps chromium
           mkdir -p tests/artifacts tests/previous
           export DISKPEEK_OUT="$PWD/dist"
-          previous=$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD^)
+          previous=$(git describe --tags --match 'v[0-9]*' --exclude '*-rc.*' --abbrev=0 HEAD^)
           git show "$previous:dist/diskpeek.zip" > tests/previous/diskpeek.zip
           python tests/run.py
       - name: Validate version and archive
         run: |
           set -eu
           unzip -tq dist/diskpeek.zip
-          version=$(jq -er '.versions | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' diskpeek/info.json)
+          version=$(jq -er '.versions | select(test("^[0-9]+[.][0-9]+[.][0-9]+(-rc[.][1-9][0-9]*)?$"))' diskpeek/info.json)
           test "$(unzip -p dist/diskpeek.zip diskpeek/info.json | jq -r .versions)" = "$version"
           test -f "docs/releases/$version.md"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           (cd dist && sha256sum diskpeek.zip > SHA256SUMS)
-      - name: Publish stable release
+      - name: Publish and verify release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "Release already exists. No changes made."
-            exit 0
+          set -eu
+          if [[ "$VERSION" == *-rc.* ]]; then
+            test "$GITHUB_REF_NAME" = "release/$VERSION"
+            flags=(--prerelease --latest=false)
+            rc=true
+          else
+            test "$GITHUB_REF_NAME" = main
+            flags=(--latest)
+            rc=false
           fi
-          gh release create "v$VERSION" dist/diskpeek.zip dist/SHA256SUMS \
-            --target "$GITHUB_SHA" --title "DiskPeek $VERSION" \
-            --notes-file "docs/releases/$VERSION.md" --latest
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" dist/diskpeek.zip dist/SHA256SUMS \
+              --target "$GITHUB_SHA" --title "DiskPeek $VERSION" \
+              --notes-file "docs/releases/$VERSION.md" "${flags[@]}"
+          fi
+          gh release view "v$VERSION" --json isPrerelease,isDraft,assets | jq -e --argjson rc "$rc" '.isPrerelease == $rc and .isDraft == false and ([.assets[].name]|sort) == ["SHA256SUMS","diskpeek.zip"]'
+          gh release download "v$VERSION" -D "$RUNNER_TEMP/check-release"
+          cmp dist/diskpeek.zip "$RUNNER_TEMP/check-release/diskpeek.zip"
+          cmp dist/SHA256SUMS "$RUNNER_TEMP/check-release/SHA256SUMS"

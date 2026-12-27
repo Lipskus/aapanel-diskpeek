@@ -25,10 +25,18 @@ def discovery():
     return dict(sorted(roots.items(),key=lambda x:-len(x[0])))
 def inspect(e,repair=False):
     if any(x['state'] in e.ACTIVE for x in e.jobs()) or e.ops.busy(e):raise ValueError('Wait for completion.')
+    def fingerprint(key):
+        result=[]
+        for ext in ('.json','.db','.db-wal','.db-shm','.db-journal','.inventory'):
+            try:s=os.lstat(e.p(key+ext))
+            except FileNotFoundError:result.append(None)
+            else:result.append((s.st_dev,s.st_ino,s.st_size,s.st_ctime_ns))
+        return result
     rows=[]
     for f in os.listdir(e.DATA):
         if not re.fullmatch('[a-f0-9]{32}\\.json',f):continue
         key=f[:-5];bad=False
+        before=fingerprint(key) if repair else None
         try:
             meta=e.c.read(e.p(f))
             if not isinstance(meta,dict) or meta.get('id')!=key or not isinstance(meta.get('created'),(float,int)) or not isinstance(meta.get('root'),str) or 'state' not in meta:raise ValueError()
@@ -41,13 +49,16 @@ def inspect(e,repair=False):
             bad=True
         status='Damaged or incomplete' if bad else 'OK'
         if repair and bad:
-            dest=e.p('isolated-'+uuid.uuid4().hex)
-            os.mkdir(dest,0o700)
-            for ext in ('.json','.db','.db-wal','.db-shm','.db-journal','.inventory'):
-                path=e.p(key+ext)
-                if os.path.lexists(path):os.replace(path,os.path.join(dest,key+ext))
-            if e.baseline()==key:e.c.write(e.p('baseline.json'),{})
-            status='Isolated · '+os.path.basename(dest)
+            with e.c.lock(e.p('api.lock'),False):
+                if any(x['state'] in e.ACTIVE for x in e.jobs()) or e.ops.busy(e) or before!=fingerprint(key):
+                    raise ValueError('Index unavailable. Repeat diagnostics.')
+                dest=e.p('isolated-'+uuid.uuid4().hex)
+                os.mkdir(dest,0o700)
+                for ext in ('.json','.db','.db-wal','.db-shm','.db-journal','.inventory'):
+                    path=e.p(key+ext)
+                    if os.path.lexists(path):os.replace(path,os.path.join(dest,key+ext))
+                if e.baseline()==key:e.c.write(e.p('baseline.json'),{})
+                status='Isolated · '+os.path.basename(dest)
         rows.append(dict(id=key,status=status,bad=bad and not repair))
     return dict(rows=rows,free=shutil.disk_usage(e.DATA).free)
 def growth(e,j):

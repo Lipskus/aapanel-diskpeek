@@ -67,6 +67,14 @@ with tempfile.TemporaryDirectory() as work:
     assert u.enabled() and '17 4 * * * root' in u.CRON.read_text()
     u.schedule(False)
     assert not u.enabled()
+    if '-rc.' in v:
+        rejects(lambda:u.version(v))
+        assert u.version('0.29.0') < u.installed_version(v) < u.version(v.split('-')[0])
+        assert u.installed_version('1.0.0-rc.2') > u.installed_version('1.0.0-rc.1')
+        # Simulate the future stable asset locally. Never publish this fixture.
+        from fixture_release import stable_archive
+        data,v=stable_archive(data)
+        assert not u.status(e)['available']
     asset=dict(name='diskpeek.zip',browser_download_url='https://github.com/'+u.REPO+'/releases/download/v'+v+'/diskpeek.zip',
                state='uploaded',digest='sha256:'+digest(data))
     release=dict(tag_name='v'+v,draft=False,prerelease=False,assets=[asset])
@@ -88,8 +96,8 @@ with tempfile.TemporaryDirectory() as work:
         u.handle(e,'notify')
         u.handle(e,'startup')
         assert query.call_count==2
-    assert not u.handle(e,'check')['available']
-    rejects(lambda:u.deploy(e,v,'',digest(data),False))
+    assert u.handle(e,'check')['available']==(u.installed()!=v)
+    rejects(lambda:u.deploy(e,'0.0.0','',digest(data),False))
     info=u.ROOT/'info.json'
     info.write_text(json.dumps(dict(name='diskpeek',versions='0.19.0')))
     with patch.object(u.shutil,'disk_usage',return_value=types.SimpleNamespace(free=1024)):

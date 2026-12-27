@@ -29,6 +29,16 @@ with tempfile.TemporaryDirectory() as tmp:
         else:raise AssertionError('concurrent mode change')
         assert not u.CRON.exists()
         assert 'current' in u.public(adapter,'status')
+    def check_index(adapter,repair):
+        with e.c.lock(e.p('api.lock'),False):return True
+    with patch.object(e.health,'inspect',side_effect=check_index):
+        for op in ('index_check','index_repair'):
+            args=Args(operation=op,confirm='ISOLATE')
+            assert e.handle('operations',args)
+            with e.c.lock(e.p('index-check.lock'),False):
+                try:e.handle('operations',args)
+                except BlockingIOError:pass
+                else:raise AssertionError('duplicate index inspection')
     signal.alarm(0)
     with patch.object(e.ops,'launch') as launch,patch.object(u,'latest',side_effect=TimeoutError()) as network:
         task=u.public(adapter,'startup')

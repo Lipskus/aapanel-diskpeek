@@ -1,12 +1,12 @@
-# DiskPeek 0.29.0 gallery
+# DiskPeek 1.0 RC1 gallery
 
-Captured from the packaged interface in Chromium with synthetic data. The host theme controls the plugin appearance. The update prompt simulates a future version.
+Captured from the packaged interface in Chromium with synthetic data. The host theme controls the plugin appearance. The update prompt simulates stable 1.0.0.
 
 [User guide](guide.md) · [Recovery](recovery.md)
 
 ## Overview
 
-Before selection the estimate shows potential savings. The chart uses sample measurements.
+Use **Scan now** for a full scan or **Scan options** to change scope. Before selection the estimate shows potential savings. The chart uses sample measurements.
 
 | Light | Dark |
 | --- | --- |

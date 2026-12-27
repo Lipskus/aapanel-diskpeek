@@ -29,7 +29,7 @@ with sync_playwright() as pw:
  page=b.new_page(viewport={'width':1350,'height':950});page.set_default_timeout(5000)
  page.on('pageerror',lambda e: errors.append(str(e)))
  page.goto('http://127.0.0.1:%s'%srv.server_port)
- click('View details')
+ page.locator('section h2 button').filter(has_text='All · 16').click()
  page.locator('.area11 tbody tr').first.wait_for()
  assert page.locator('.area11 tbody tr').count()==16
  page.screenshot(path='artifacts/areas11.png')

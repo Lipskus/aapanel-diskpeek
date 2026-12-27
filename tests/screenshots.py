@@ -5,8 +5,8 @@ from fixture_areas import map_fixture_paths
 output=testdir.parent/'docs/images'
 output.mkdir(exist_ok=True,parents=True)
 version=json.loads((base/'info.json').read_text())['versions']
-major,minor,_=version.split('.')
-future=f'{major}.{int(minor)+1}.0'
+major,minor,_=version.split('-')[0].split('.')
+future=version.split('-')[0] if '-rc.' in version else f'{major}.{int(minor)+1}.0'
 map_fixture_paths()
 setup()
 for path,mb in [('var/lib/docker/overlay2/abc/diff/server.bin',32),('www/server/data/demo.err',14),('www/wwwlogs/hosting.log',9),('www/wwwroot/demo.test/index.php',19),('usr/share/demo.bin',11)]:

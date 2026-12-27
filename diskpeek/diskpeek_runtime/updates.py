@@ -32,7 +32,16 @@ def require(condition, message):
 
 def version(value):
     require(isinstance(value, str) and re.fullmatch(r'(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}', value, re.ASCII), 'Invalid release version.')
-    return tuple(map(int, value.split('.')))
+    return (*map(int, value.split('.')), 1, 0)
+
+
+def installed_version(value):
+    # A local release candidate orders before its stable counterpart. The
+    # network side still accepts stable X.Y.Z tags exclusively.
+    match = re.fullmatch(r'(.+)-rc\.([1-9][0-9]{0,5})', value) if isinstance(value,str) else None
+    if match:
+        return (*version(match[1])[:3], 0, int(match[2]))
+    return version(value)
 
 
 def installed():
@@ -162,7 +171,7 @@ def exchange(a, b):
 def deploy(e, target, url, digest, auto):
     trusted()
     current = installed()
-    require(version(target) > version(current), 'Only newer versions can be installed.')
+    require(version(target) > installed_version(current), 'Only newer versions can be installed.')
     require(shutil.disk_usage(ROOT.parent).free>=64*1024*1024,'Update requires 64 MiB free on the plugin disk.')
     data = fetch(url, LIMIT)
     work = Path(tempfile.mkdtemp(dir=str(ROOT.parent), prefix='.diskpeek-backup-' + current + '-'))
@@ -197,7 +206,7 @@ def deploy(e, target, url, digest, auto):
 
 def snapshot(folder):
     """Fingerprint bounded, private update backups. Never follow links or mounts."""
-    if not re.fullmatch(r'\.diskpeek-backup-\d+\.\d+\.\d+-[a-z0-9_]{8}', folder.name):
+    if not re.fullmatch(r'\.diskpeek-backup-\d+\.\d+\.\d+(?:-rc\.[1-9][0-9]{0,5})?-[a-z0-9_]{8}', folder.name):
         return None
     if folder.parent != ROOT.parent or not shutil.rmtree.avoids_symlink_attacks:
         return None
@@ -278,7 +287,7 @@ def status(e):
             backups.append(dict(path=str(folder),size=sum(p.lstat().st_blocks*512 for p in entries),ts=folder.stat().st_mtime))
         except OSError:continue
     result.update(backups=sorted(backups,key=lambda x:-x['ts']),backupBytes=sum(r['size'] for r in backups))
-    result['available'] = bool(result.get('latest') and version(result['latest']) > version(result['current']))
+    result['available'] = bool(result.get('latest') and version(result['latest']) > installed_version(result['current']))
     return result
 
 
@@ -304,7 +313,7 @@ def handle(e, action, requested=''):
             result['latest'] = target
             if action == 'install':
                 require(target == requested, 'Release changed. Review the new version.')
-            if action != 'check' and version(target) > version(installed()):
+            if action != 'check' and version(target) > installed_version(installed()):
                 result['backup'] = deploy(e, target, url, digest, action == 'daily')
                 result['updated'] = int(time.time())
                 result['backupWarning']=''

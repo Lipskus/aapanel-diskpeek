@@ -386,6 +386,11 @@ def handle(method,args):
     if method=='updates':
         if a('actionName')=='daily':raise ValueError('Scheduled task only.')
         return ops.module('updates').public(runtime(),a('actionName'),a('version'))
+    if method=='operations' and a('operation') in ('index_check','index_repair'):
+        repair=a('operation')=='index_repair'
+        if repair and a('confirm')!='ISOLATE':raise ValueError('Confirm index isolation.')
+        with c.lock(p('index-check.lock'),False):
+            return health.inspect(runtime(),repair)
     # Read-only Docker I/O must not monopolize the panel lock. The worker
     # checks all references and immutable identifiers again before removal.
     inventory=None
@@ -413,10 +418,6 @@ def handle(method,args):
             return dict(standard=wizard.SAFE,rules={k:dict(standard=k in wizard.SAFE,retention=k in wizard.LOGS,action='review' if k not in wizard.SAFE else 'standard') for k in wizard.ORDER},limits={m:forecast(alljobs,m) for m in ('full','quick')},language=ops.module('locale_panel').language(),baseline=baseline(),emergency=emergency(),host=platform.node(),os=os_label(),measurements=c.read(p('measurements.json')) or [],roots=roots(),job=latest,usable=(usable(alljobs) or {}).get("id"),history=alljobs,
                 services=[name for name,path in [('aaPanel','/www/server/panel'),('Docker','/var/run/docker.sock'),('Nginx','/www/server/nginx'),('PHP','/www/server/php'),('MariaDB / MySQL','/www/server/mysql'),('Redis','/www/server/redis')] if os.path.exists(path)])
         if method=='operations':
-            if a('operation') in ('index_check','index_repair'):
-                repair=a('operation')=='index_repair'
-                if repair and a('confirm')!='ISOLATE':raise ValueError('Confirm index isolation.')
-                return health.inspect(runtime(),repair)
             if a('operation') in ('wiz_images','wiz_files','wiz_item','wiz_check'):pass
             elif a('operation').startswith('wiz_'):return wizard.handle(runtime(),j,a,inventory)
             if a('operation')=='baseline':

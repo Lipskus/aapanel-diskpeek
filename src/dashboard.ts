@@ -16,8 +16,13 @@ export const metadata:any={
  'Backups':['Archive','#198ed2','Review backups','Compare dates and sizes'],
  'Other':['Ellipsis','#8293ac','Identify large files','No assigned service']
 }
-export function splitMap(entries:any[]){
+export function splitMap(entries:any[],compact=false){
  const items=entries.filter(x=>x[1]>0),out:any[]=[]
+ // Keep area proportional. Only combine categories in the overview.
+ if(compact&&items.length>5){
+  const tail=items.splice(4)
+  items.push(['__more',tail.reduce((n,r)=>n+r[1],0)])
+ }
  function layout(a:any[],x:number,y:number,w:number,h:number){
   if(!a.length)return
   if(a.length===1){out.push({label:a[0][0],value:a[0][1],x,y,w,h});return}

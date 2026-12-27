@@ -25,7 +25,7 @@ const app=createApp({render,setup(){
  const ext=ref(''),since=ref('');const boot=ref<any>({roots:[],history:[],services:[]}),job=ref<any>(null),tab=ref('home'),scope=ref('/'),modal=ref(''),err=ref(''),loading=ref(false),busy=ref(false),list=ref<any>({rows:[]}),detail=ref<any>(null),parent=ref(1),page=ref(0),sort=ref('size'),asc=ref(false),q=ref(''),minimum=ref(''),kind=ref(''),owner=ref(''),md=ref(''),copy=ref(''),stop=ref(false),wide=ref(false)
  const bytes=(n:number)=>{if(n==null)return '—';let i=Math.min(5,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString(locale.value,{maximumFractionDigits:2})+' '+['B','KiB','MiB','GiB','TiB','PiB'][i]}
  const forms={file:['file','files','files'],result:['result','results','results'],skip:['skip','skips','skips'],op:['action','actions','actions'],item:['item','items','items']}
- function plural(n,key){n=Number(n||0);return num(n)+' '+forms[key][n===1?0:1]}
+ function plural(n,key){n=Number(n||0);if(locale.value!=='en')return num(n)+' '+tr(({file:'Files',result:'Results',skip:'Skipped',op:'Actions',item:'Items'})[key]);return num(n)+' '+forms[key][n===1?0:1]}
  const num=(n:number)=>Number(n||0).toLocaleString(locale.value)
  const date=(n:number)=>n?new Date(n*1000).toLocaleString(locale.value):'—'
  const state:any={queued:'Queued',running:'Scanning',done:'Completed',partial:'Partial result',cancelled:'Cancelled',failed:'Error'}
@@ -42,7 +42,12 @@ const app=createApp({render,setup(){
    return new Set(labels).size===4?labels:[1,2/3,1/3,0].map(t=>signed(Math.round(t*(max-min))))
  })
  const chart=computed(()=>series.value.map(v=>v.x+','+v.y).join(' '))
- const blocks=computed(()=>splitMap(cats.value))
+ const blocks=computed(()=>splitMap(cats.value,tab.value==='home'))
+ function scanNow(){
+  if(ux.running||active.value||busy.value)return
+  if(w.sel.length||boot.value.emergency||boot.value.limits?.full.blocked||!boot.value.roots.some(r=>r.path===scope.value)||job.value?.root!==scope.value){modal.value='scan';return}
+  start('full')
+ }
  const advice=computed(()=>cats.value.filter(([k,v])=>v>0).sort((a,b)=>Number(['Logs','Backups','aaPanel','Containers'].includes(b[0]))-Number(['Logs','Backups','aaPanel','Containers'].includes(a[0]))))
  const visible=computed(()=>{
    const out:any[]=[]
@@ -83,7 +88,7 @@ const app=createApp({render,setup(){
  function fail(e){err.value=e.message||'Cannot connect to aaPanel. Check session.'}
  async function init(){
   err.value='';loading.value=true
-  try{boot.value=await api('bootstrap');latest();scope.value=boot.value.roots.some(r=>r.path===job.value?.root)?job.value.root:'/';poll();ux.send()}catch(e){fail(e)}finally{loading.value=false}
+  try{boot.value=await api('bootstrap');latest();scope.value=boot.value.roots.some(r=>r.path===job.value?.root)?job.value.root:boot.value.roots[0]?.path||'/';poll();ux.send()}catch(e){fail(e)}finally{loading.value=false}
  }
  function poll(){
   clearTimeout(timer)
@@ -273,7 +278,7 @@ const app=createApp({render,setup(){
  const format=ref('md'),privacy=ref('smart'),reports=ref<any>({}),reportBusy=ref(false)
  let reportSequence=0
  const output=computed(()=>reports.value[format.value==='md'?'text':format.value]||'')
- watch(modal,(next,prev)=>{if(prev==='report'&&next!=='report'){w.cancelExport();reportSequence++;reports.value={};reportBusy.value=false;privacy.value='smart'}})
+ watch(modal,(next,prev)=>{if(['scan','sub'].includes(next)||['scan','sub'].includes(prev))err.value='';if(prev==='report'&&next!=='report'){w.cancelExport();reportSequence++;reports.value={};reportBusy.value=false;privacy.value='smart'}})
  async function preview(level:any='smart'){
    const n=++reportSequence,id=job.value.id
    if(typeof level!=='string'){level='smart';format.value='md'}
@@ -307,8 +312,20 @@ const app=createApp({render,setup(){
  })
  init().then(()=>{if(boot.value.roots.length)up.startup()})
  onUnmounted(()=>{disposed=true;client.close();shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
- return {...shell,returnView,originNames,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,resetFilters,filter,files,folder,show,ordering,preview,download,clipboard}
+ return {...shell,returnView,originNames,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,scanNow,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,resetFilters,filter,files,folder,show,ordering,preview,download,clipboard}
 }})
+// Match the available area to the rendered locale and font, including zoom.
+function fitTile(tile){
+ const label=tile.querySelector('b'),size=tile.querySelector('span')
+ tile.classList.remove('symbolOnly','shortSize')
+ if(label.scrollWidth>label.clientWidth+1 || tile.scrollHeight>tile.clientHeight+1)tile.classList.add('symbolOnly')
+ else if(size.scrollWidth>size.clientWidth+1)tile.classList.add('shortSize')
+}
+app.directive('fit',{
+ mounted(tile){tile.fit=new ResizeObserver(()=>fitTile(tile));tile.fit.observe(tile)},
+ updated:fitTile,
+ unmounted(tile){tile.fit.disconnect()}
+})
 app.component('Ico',(props:any)=>h(icons[props.n],{size:props.s||16,strokeWidth:1.9}))
 app.mount(el)
 function destroy(){ob.disconnect();window.removeEventListener('pagehide',destroy);if(!disposed)app.unmount()}

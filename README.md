@@ -14,7 +14,13 @@
   <img src="docs/images/overview-light.png" width="100%" alt="DiskPeek showing potential savings, current disk usage and change over seven days">
 </picture>
 
-<p align="center"><sub>DiskPeek 0.29.0 · Demo data · <a href="docs/gallery.md">14 screenshots in both themes</a></sub></p>
+<p align="center"><sub>DiskPeek 1.0 RC1 · Demo data · <a href="docs/gallery.md">14 screenshots in both themes</a></sub></p>
+
+## Testing 1.0 RC1
+
+[Download RC1](https://github.com/Lipskus/aapanel-diskpeek/releases/download/v1.0.0-rc.1/diskpeek.zip) · [Audit and verification limits](docs/releases/audit-1.0.0-rc.1.md)
+
+RC1 requires manual import. Automatic updates follow stable releases. **Scan now** starts a full scan on the displayed scope. Use **Scan options** to choose a different location or a quick scan.
 
 ## Install or update
 
@@ -43,11 +49,11 @@
 | [![Disk map](docs/images/disk-map-dark.png)](docs/images/disk-map-dark.png) | [![Cleanup selection](docs/images/cleanup-light.png)](docs/images/cleanup-light.png) |
 | [![Docker size and estimated recovery](docs/images/docker-image-dark.png)](docs/images/docker-image-dark.png) | [![Plan before confirmation](docs/images/review-plan-light.png)](docs/images/review-plan-light.png) |
 
-[Open the full gallery](docs/gallery.md) · [Read the 0.29 changes](docs/releases/0.29.0.md)
+[Open the full gallery](docs/gallery.md) · [Read the RC1 changes](docs/releases/1.0.0-rc.1.md)
 
 ## Compatibility
 
-**Tested with aaPanel 8.0.x** on Ubuntu 24.04 LTS. The reported live environment used aaPanel 8.0.9 and DiskPeek 0.22. The 0.29 checks use Linux fixtures and Chromium. Other 8.0.x builds and live deployment of 0.29 still need verification.
+**Tested with aaPanel 8.0.x** on Ubuntu 24.04 LTS. The reported live environment used aaPanel 8.0.9 and DiskPeek 0.22. The RC1 checks use Linux fixtures and Chromium. Other 8.0.x builds and live deployment of 0.29 still need verification.
 
 DiskPeek follows the panel theme and language. The interface includes 17 local dictionaries, with right-to-left layout for Arabic and Persian. Unsupported locales fall back to English. Some detailed explanations, diagnostics and reports remain in English. Typed confirmation tokens stay unchanged.
 

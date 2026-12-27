@@ -15,7 +15,11 @@ j=scan();add('tmp/apt.key.a02021');j=scan()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=__import__('os').getenv('CHROMIUM') or None)
  page=b.new_page(viewport={'width':1366,'height':768},color_scheme='dark');page.set_default_timeout(4500)
+ refused=[]
  def route(r):
+  if 'operation=wiz_files' in (r.request.post_data or '') and not refused:
+   refused.append(True)
+   return r.fulfill(json={'ok':False,'code':'busy','error':'DiskPeek is busy.'})
   resp=r.fetch();data=resp.json()
   if 'bootstrap' in r.request.url:
    data['data']['host']='vps-demo'
@@ -53,6 +57,7 @@ with sync_playwright() as pw:
  page.keyboard.press('Escape')
  assert not page.locator('.dialog').count()
  assert not errors,errors
- print('Keyboard and draft OK')
+ assert refused
+ print('Keyboard, busy read and draft OK')
  b.close()
 srv.shutdown();shutil.rmtree(tmp)

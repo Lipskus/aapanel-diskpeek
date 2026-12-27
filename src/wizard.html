@@ -3,7 +3,7 @@
 <div class="warn row wrap" v-if="w.notice">{{w.notice}}<button @click="w.notice=''">Understood</button></div>
 <div :class="['panels10','stage10-'+w.step,{advanced10:true,pane15:w.pane&&w.step===2}]">
 <section>
-<div v-if="w.step===2" class="row wrap head18"><h2><Ico n="Brush"/>{{tr('What do you want to remove?')}}</h2><em></em><button :disabled="w.working||w.loading" @click="w.analyze(true,true,w.focus,true)"><Ico n="RefreshCw"/>{{tr('Refresh')}}</button></div>
+<div v-if="w.step===2" class="row wrap head18"><button data-return-view v-if="returnView" class="plain" @click="go(returnView)"><Ico n="ArrowLeft"/>{{tr('Back')}} · {{tr(originNames[returnView])}}</button><h2><Ico n="Brush"/>{{tr('What do you want to remove?')}}</h2><em></em><button :disabled="w.working||w.loading" @click="w.analyze(true,true,w.focus,true)"><Ico n="RefreshCw"/>{{tr('Refresh')}}</button></div>
 <div class="row title10" v-else><i class="bubble"><Ico :n="['','Scan','ListChecks','ClipboardCheck','Brush','CheckCircle'][w.step]" :s="24"/></i><div><h1>{{tr(w.title)}}</h1><p>{{w.subtitle}}</p></div></div>
 <template v-if="w.step===1">
 <div class="strip10"><b>{{w.percent}}%</b><div class="meter"><b :style="{width:w.percent+'%'}"></b></div><Ico n="Clock"/>{{w.time}}</div>

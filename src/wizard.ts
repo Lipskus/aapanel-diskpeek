@@ -1,3 +1,4 @@
+import {downloadFile,localConsent} from './exports'
 import {locale} from './i18n'
 import {reactive,watch,onUnmounted} from 'vue'
 const specs=[
@@ -21,7 +22,7 @@ const specs=[
  ['account','Package','User cache','pip and Composer archives, npm logs, temporary Yarn and pnpm files · 90 days','Owner matches /home account','Deletion with account privileges','Verify download availability. Shared package stores remain protected.'],
 ]
 export function wizard(api,job,boot,ux,tab,go,bytes,modal){
- let ticket=0,dead=false
+ let ticket=0,exportId=0,dead=false
  const draftKey=()=> 'diskpeek18:'+job.value?.id
  const sum=rows=>rows.reduce((n,r)=>n+r.estimate,0)
  const w:any=reactive({
@@ -35,9 +36,17 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     const result=await api('operations',{operation:'wiz_files',job:job.value.id,...w.policy,paged:'1',cursor:from,extended:'YES'})
     if(dead||gen!==ticket)return
     if(result.page.more&&result.page.cursor<=from)throw Error('Analysis stalled.')
-    const keep=w.rows.filter(r=>r.image||w.sel.includes(r.token))
-    const seen=new Set(result.rows.map(r=>r.token))
-    w.rows=[...keep.filter(r=>!seen.has(r.token)),...result.rows]
+    // A changed file must never inherit approval from an older token.
+    const live=new Set(result.rows.map(r=>r.token))
+    const end=result.page.more?result.page.cursor:Infinity
+    const invalid=new Set(w.chosen.filter(r=>!r.image&&!live.has(r.token)&&
+     (r.service?!result.page.more:Number(r.key)>from&&Number(r.key)<=end)).map(r=>r.token))
+    const keep=w.rows.filter(r=>r.image||(w.sel.includes(r.token)&&!invalid.has(r.token)&&!live.has(r.token)))
+    w.rows=[...keep,...result.rows]
+    if(invalid.size){
+     w.sel=w.sel.filter(k=>!invalid.has(k))
+     w.notice='Changed or unavailable items removed from the selection · '+invalid.size
+    }
     w.excluded=result.page.excluded;w.series=result.page.series||[]
     w.cursor=result.page.cursor;w.moreFiles=result.page.more
     if(next)w.cursors.push(from);else w.cursors.pop()
@@ -62,11 +71,13 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     if(repair)w.healthMsg='Damaged indexes isolated. Reopen the plugin and run a full scan.'}
    catch(e){w.healthMsg=e.message}finally{w.healthBusy=false}
   },
+  cancelExport(){exportId++;w.exporting=false;w.exportError=''},
   async exportAnalysis(local=false){
    if(w.exporting)return
    local=local===true
-   if(local&&!window.confirm('This local report exposes image names and full IDs, dates, detected apps and container names. Keep it private. Continue?'))return
-   const exportTicket=ticket
+   if(local&&!localConsent('docker'))return
+   const exportTicket=ticket,serial=++exportId
+   w.exportError=''
    let data=w
    if(w.paged){
     w.exporting=true
@@ -75,7 +86,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
      let cursor=0,checked=0,skipped=0
      for(;;){
       const result=await api('operations',{operation:'wiz_files',job:job.value.id,...w.policy,paged:'1',cursor,extended:'YES'})
-      if(dead||ticket!==exportTicket)return
+      if(dead||ticket!==exportTicket||serial!==exportId)return
       rows.push(...result.rows);excluded.push(...result.page.excluded);notes.push(...result.notes)
       checked+=result.page.checked;skipped+=result.skipped
       for(const [k,n] of Object.entries(result.reasons))reasons[k]=(reasons[k]||0)+Number(n)
@@ -87,17 +98,18 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
      for(const r of excluded)fileCounts[r.status||'unknown']++
      const eligibleFiles=sum(rows.filter(r=>!r.service&&!r.image))
      data={rows,excluded,checked,skipped,notes,reasons,fileCounts,summary:{...w.summary,eligibleFiles,protectedFiles:Math.max(0,job.value.bytes-eligibleFiles)}}
-    }catch(e){w.exportError=e.message;return}finally{w.exporting=false}
+    }catch(e){if(serial===exportId)w.exportError=e.message;return}finally{if(serial===exportId)w.exporting=false}
    }
    const selected=new Set(w.sel), stats=w.stats, safe=new Set(w.groups.filter(g=>g.safe).map(g=>g.id))
-   const doc={version:__DP_VERSION__,utc:new Date().toISOString(),scanUTC:new Date(job.value.created*1000).toISOString(),mode:'unified',policy:{...w.policy},
-    fileCounts:data.fileCounts,privacy:local?'local-docker':'anonymous',checked:data.checked,candidates:w.candidates,skipped:data.skipped,reasons:data.reasons,summary:data.summary,selectedBytes:w.estimate,
+   const included=data.rows.filter(r=>selected.has(r.token))
+   const doc={missingSelections:selected.size-included.length,version:__DP_VERSION__,utc:new Date().toISOString(),scanUTC:new Date(job.value.created*1000).toISOString(),mode:'unified',policy:{...w.policy},
+    fileCounts:data.fileCounts,privacy:local?'local-docker':'anonymous',checked:data.checked,candidates:w.candidates,skipped:data.skipped,reasons:data.reasons,summary:data.summary,selectedBytes:sum(included),
     docker:{inventory:local?w.catalog:undefined,images:stats.images,unused:stats.unused,stopped:stats.stopped,buildBytes:stats.buildBytes,blocked:(stats.blockedImages||[]).map((r,i)=>({id:i+1,reason:r.why,size:r.size}))},
     growth:(stats.growth||[]).map(({id,delta,seconds})=>({id,delta,seconds})),
     notes:data.notes.map(n=>n.startsWith('APT simulation')?n.split('automatic removal.')[0]+'automatic removal.':n),
     rows:data.rows.map((r,i)=>({id:r.image?'image-'+(i+1):r.key,imageId:local&&r.image?r.key:undefined,group:r.group,origin:r.origin,manual:r.manual,mode:safe.has(r.group)?'safe':'advanced',action:r.action,size:r.size,otherDisk:!!r.otherDisk,estimate:r.otherDisk||r.service||r.image&&r.unique==null?null:r.estimate,selected:selected.has(r.token)})),
     excluded:data.excluded.map(({key,group,size,why,status})=>({id:key,group,size,why,status}))}
-   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));a.download='DiskPeek-'+job.value.id.slice(0,8)+(local?'-local-docker.json':'-analysis.json');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+   downloadFile(job.value.id.slice(0,8)+(local?'-local-docker':'-analysis'),'json',JSON.stringify(doc,null,2))
   },
   policy:{days:90,backupDays:30,keep:3,journalDays:30},periods:[7,14,30,60,90,180,365],summary:{},
   areaId:'',reasons:{},stats:{},step:1,rows:[],sel:[],loading:false,working:false,error:'',notes:[],skipped:0,cap:null,phase:0,goal:0,focus:'apt',now:Date.now(),began:0,elapsed:0,approval:'',until:0,word:'',consent:false,restore:false,retention:false,rebuild:false,showAll:false,runId:'',target:0,ready:false,
@@ -308,7 +320,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
   report(){
    const t=w.task
    const text=['DiskPeek '+__DP_VERSION__+' · '+t.id,'Result: '+ux.states[t.state],'Free before: '+bytes(t.before),'Free after: '+bytes(t.after),'Change: '+w.measure(w.delta),'Estimated recovery: '+bytes(w.sum(t.steps)),...t.steps.map((r,i)=>'Object '+(i+1)+' · '+r.label+' · '+r.action+' · '+r.status+' · size '+bytes(r.size)+' · estimate '+(r.otherDisk||r.service||r.image&&r.unique==null?'unknown':bytes(r.estimate)))].join('\n')
-   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download='DiskPeek-'+t.id.slice(0,8)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+   downloadFile(t.id.slice(0,8),'txt',text)
   }
  })
  watch(()=>[job.value?.id,job.value?.state,boot.value.job?.id],()=>{ticket++;w.reset();w.ready=false;w.extended=false;w.loading=false;w.rows=[];w.snapshot=[];w.sel=[];w.draft=[];w.marks=[];w.notice='';w.goal=0;w.stats={};w.preview=null;w.pane=false;w.areaMode='all';if(w.current&&!ux.running)w.analyze()})

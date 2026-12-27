@@ -1,9 +1,10 @@
+import {downloadFile} from './exports'
 import {locale,direction,setLanguage,tr} from './i18n'
 import {wizard} from './wizard'
 import {historyTools} from './history'
 import {extras} from './extra'
 import {review} from './review'
-import {reactive,watch} from 'vue'
+import {reactive,watch,nextTick} from 'vue'
 import {metadata,splitMap,trend} from './dashboard'
 import {panelWindow} from './window'
 import {createApp,ref,computed,onUnmounted,h} from 'vue'
@@ -20,6 +21,20 @@ const win=window as any
 let disposed=false
 const controllers=new Set<AbortController>()
 const api=async(method:string,params:any={})=>{
+ // Back off in the browser only after an explicit lock refusal on a read.
+ // Never replay installs, approvals, cleanup, settings or unknown outcomes.
+ const read=['bootstrap','browse','details','job_status','sites','compare','docker_stats'].includes(method)
+  ||method==='operations'&&['status','wiz_files','wiz_images'].includes(params.operation||'status')
+  ||method==='diagnostics'&&params.operation==='list'
+ for(let i=0;;i++){
+  try{return await requestOnce(method,params)}
+  catch(e){
+   if(!read||e.code!=='busy'||i>=3||disposed)throw e
+   await new Promise(resolve=>setTimeout(resolve,100*(2**i)))
+  }
+ }
+}
+const requestOnce=async(method:string,params:any)=>{
  if(disposed)throw Error('DiskPeek closed.')
  const url='/plugin?action=a&name=diskpeek&s='+method
  const headers={'X-DiskPeek':'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})}
@@ -44,7 +59,7 @@ const api=async(method:string,params:any={})=>{
   let r:any=await Promise.race([send(),deadline])
   if(typeof r==='string')r=JSON.parse(r)
   if(r?.data?.ok!==undefined)r=r.data
-  if(!r?.ok)throw Error(r?.error||r?.msg||'Check aaPanel session.')
+  if(!r?.ok)throw Object.assign(Error(r?.error||r?.msg||'Check aaPanel session.'),{code:r?.code})
   if(method==='bootstrap')setLanguage(r.data.language)
   return r.data
  }catch(e){
@@ -204,8 +219,15 @@ const app=createApp({render,setup(){
  watch(()=>tab.value==='settings'&&ux.section==='About DiskPeek',show=>{if(show)up.run('status')})
  const w=wizard(api,job,boot,ux,tab,go,bytes,modal)
  watch(()=>rev.data?.protected?.join('|')+'#'+rev.data?.later?.join('|'),(v,prev)=>{if(prev!=='undefined#undefined'&&v!=='undefined#undefined'&&w.ready&&w.current&&!ux.running)w.analyze(false,true)})
- watch(()=>w.preview,(next,prev)=>{if(next){const origin=shadow.activeElement as HTMLElement;setTimeout(()=>{if(w.preview)el.querySelector<HTMLElement>('.details15 button')?.focus()},10);lastFocus=origin}else if(prev){const origin=lastFocus;setTimeout(()=>origin?.focus(),0)}})
  let lastFocus:HTMLElement|null=null
+ watch(()=>w.preview,async(next,prev)=>{
+  if(next)lastFocus=shadow.activeElement as HTMLElement
+  const origin=lastFocus
+  await nextTick()
+  if(disposed||w.preview!==next)return
+  if(next)el.querySelector<HTMLElement>('.details15 button')?.focus({preventScroll:true})
+  else if(prev&&origin?.isConnected)origin.focus({preventScroll:true})
+ })
  const outside=ref(false),partFilter=ref(''),areaFilter=ref(''),moreMenu=ref(false),back=ref<any>(null)
  function trapImage(e){
   const btns=Array.from(el.querySelectorAll<HTMLElement>('.details15 button:not(:disabled)'))
@@ -222,6 +244,9 @@ const app=createApp({render,setup(){
    go('tree',true);parent.value=d.item.parent||1;page.value=d.folderPage||0;await fetchRows(id)
   }catch(e){if(n===seq)fail(e)}
  }
+ const returnView=ref('')
+ const originNames={areas:'Analyzer',files:'Files',tree:'Directories',docker:'Docker',sites:'Sites',backup:'Backups',data:'Databases',logs:'Logs',panel:'aaPanel',system:'System',web:'PHP and web',map:'Disk map',compare:'Scan comparison'}
+ watch(()=>job.value?.id,()=>{returnView.value=''})
  const contexts=new Map(),services=new Map()
  let source=''
  const contextKey=(view)=>[job.value?.id,view,view==='compare'?hist.chosen.join(','):''].join(':')
@@ -229,6 +254,7 @@ const app=createApp({render,setup(){
  function go(t,skip=false){
   if(tab.value==='settings'&&t!=='settings'&&ux.dirty&&!window.confirm('Settings have not been saved. Discard changes?'))return
   if(tab.value==='settings'&&t!=='settings'&&ux.dirty)ux.discard()
+  if(t==='wizard'&&tab.value!=='wizard')returnView.value=originNames[tab.value]?tab.value:''
   moreMenu.value=false;w.preview=null;if(t!=='wizard')w.pane=false
   if(t==='plan'){if(!w.current&&good.value&&!active.value){if(!window.confirm('Cleanup requires a different full scan. Switch from '+(job.value?.root||'/')+' · '+date(job.value?.created)+' to '+good.value.root+' · '+date(good.value.created)+'?'))return;job.value=good.value;go('home');setTimeout(()=>w.openPlan(),20);return}w.openPlan();return}
   if(source===job.value?.id&&['sites','docker','compare'].includes(tab.value)){
@@ -277,7 +303,7 @@ const app=createApp({render,setup(){
  const format=ref('md'),privacy=ref('smart'),reports=ref<any>({}),reportBusy=ref(false)
  let reportSequence=0
  const output=computed(()=>reports.value[format.value==='md'?'text':format.value]||'')
- watch(modal,(next,prev)=>{if(prev==='report'&&next!=='report'){reportSequence++;reports.value={};reportBusy.value=false;privacy.value='smart'}})
+ watch(modal,(next,prev)=>{if(prev==='report'&&next!=='report'){w.cancelExport();reportSequence++;reports.value={};reportBusy.value=false;privacy.value='smart'}})
  async function preview(level:any='smart'){
    const n=++reportSequence,id=job.value.id
    if(typeof level!=='string'){level='smart';format.value='md'}
@@ -288,7 +314,7 @@ const app=createApp({render,setup(){
     if(n===reportSequence&&job.value?.id===id){reports.value=r;modal.value='report'}
    }catch(e){if(n===reportSequence)fail(e)}finally{if(n===reportSequence)reportBusy.value=false}
  }
- function download(){if(!output.value||reportBusy.value)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([output.value],{type:({md:'text/markdown',csv:'text/csv',json:'application/json'})[format.value]+';charset=utf-8'}));a.download='DiskPeek-'+job.value.id.slice(0,8)+'-'+privacy.value+'.'+format.value;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+ function download(){if(!output.value||reportBusy.value)return;downloadFile(job.value.id.slice(0,8)+'-'+privacy.value,format.value,output.value)}
   async function clipboard(path){try{await navigator.clipboard.writeText(path);copy.value='Copied';setTimeout(()=>copy.value='',1800)}catch{window.prompt('Copy path',path)}}
  let dialogOrigin:any
  watch(()=>modal.value||ux.dialog,(val,old)=>{
@@ -311,7 +337,7 @@ const app=createApp({render,setup(){
  })
  init().then(()=>{if(boot.value.roots.length)up.startup()})
  onUnmounted(()=>{disposed=true;controllers.forEach(c=>c.abort());shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
- return {...shell,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,filter,files,folder,show,ordering,preview,download,clipboard}
+ return {...shell,returnView,originNames,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,filter,files,folder,show,ordering,preview,download,clipboard}
 }})
 app.component('Ico',(props:any)=>h(icons[props.n],{size:props.s||16,strokeWidth:1.9}))
 app.mount(el)

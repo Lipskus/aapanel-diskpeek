@@ -54,7 +54,12 @@ with sync_playwright() as pw:
 
  click('Docker images')
  page.locator('.image15 button').first.click();page.locator('.details15 .green').click();page.keyboard.press('Escape')
- click('Check plan')
+ page.locator('.details15').wait_for(state='detached')
+ page.locator('.select18').filter(has_text='Selected 1 of').wait_for()
+ with page.expect_response(lambda r:'operation=wiz_check' in (r.request.post_data or '')) as checked:
+  click('Check plan')
+ result=checked.value.json()
+ assert result['ok'],result
  page.get_by_text('Recovery is not guaranteed.',exact=False).wait_for()
  assert not errors,errors
  b.close()

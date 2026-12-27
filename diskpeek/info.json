@@ -1,1 +1,1 @@
-{"title":"DiskPeek","name":"diskpeek","ps":"Disk usage analysis and cleanup","versions":"0.22.0","checks":"/www/server/panel/plugin/diskpeek/diskpeek_main.py","author":"Sailman IT Studio","home":"https://github.com/Lipskus/aapanel-diskpeek"}
+{"title":"DiskPeek","name":"diskpeek","ps":"Disk usage analysis and cleanup","versions":"0.23.0","checks":"/www/server/panel/plugin/diskpeek/diskpeek_main.py","author":"Sailman IT Studio","home":"https://github.com/Lipskus/aapanel-diskpeek"}

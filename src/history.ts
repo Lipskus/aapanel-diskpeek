@@ -1,3 +1,4 @@
+import {downloadFile,localConsent} from './exports'
 import {reactive,watch} from 'vue'
 export function historyTools(api,boot,job,rev,fail,go,tab,site){
  let serial=0
@@ -28,9 +29,9 @@ export function historyTools(api,boot,job,rev,fail,go,tab,site){
    catch(e){if(token===serial)fail(e)}finally{if(token===serial)h.loading=false}
   },
   exportTable(rows,filename){
-   if(!window.confirm('Local CSV may include directory names, accounts and operation details. Download with identifiers?'))return
+   if(!localConsent('table'))return
    const csv=rows.map(row=>row.map(x=>{let s=String(x??'');if(typeof x==='string'&&/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}).join(';')).join('\r\n')
-   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));a.download='DiskPeek-'+filename+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+   downloadFile(filename,'csv','\ufeff'+csv)
   }
  })
  watch(()=>site.value?.id,()=>{serial++;h.parts=null;h.loading=false})

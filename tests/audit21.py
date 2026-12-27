@@ -36,6 +36,10 @@ with sync_playwright() as pw:
   page.locator('.foot').filter(has_text='2 / 4').wait_for()
   assert 'Object not found' not in page.locator('main').inner_text()
   assert page.locator('.results input[type=search]').input_value()=='sample-'
+  nav('plan')
+  page.locator('[data-return-view]').click()
+  page.locator('.foot').filter(has_text='2 / 4').wait_for()
+  assert page.locator('.results input[type=search]').input_value()=='sample-'
  nav('settings')
  button('Exclusions')
  page.locator('textarea').fill('/www/wwwroot/example/cache')

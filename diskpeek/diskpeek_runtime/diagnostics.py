@@ -140,7 +140,7 @@ def analyze(e,services,j,db):
         path=e.fullpath(db,j,r)
         if path.startswith(('/var/cache/apt/archives/','/root/.cache/composer/','/root/.cache/pip/')) or '/.cache/composer/files/' in path:continue
         temporary=path.endswith(('.part','.crdownload')) and path.startswith(('/www/wwwroot/','/home/','/tmp/')) and r['mtime']<time.time()-e.ops.cfg(e)['minAge']*86400 and r['kind']!='Backups'
-        if temporary:add('backup',r,'Incomplete download','Check ownership and transfer state. Same-disk isolation frees 0 B.','Quarantine','Decision')
+        if temporary:add('backup',r,'Incomplete download','Check ownership and transfer state. Inspect manually.','Overview','Manual')
         else:add('backup',r,'Backup or archive','Check availability and test restoration before removal.')
     for obj in groups['web']:
         match=re.search(r'/www/server/php/(\d+)(?:/|$)',obj['path'])
@@ -179,12 +179,12 @@ def log_sample(e,row):
 def handle(e,services,j,a,latest):
     c=e.c;p=e.p;now=time.time();op=a('operation','list')
     if j['state'] not in ('done','partial','cancelled'):raise ValueError('Wait for scan results to be saved.')
-    if op=='monitor':return dict(monitor=monitoring())
+    if op=='monitor':raise ValueError('Monitoring schema inspection retired.')
     cache=p(j['id']+'.inventory')
     inv=c.read(cache)
-    if not inv or inv.get('classification')!=19 or op=='refresh':
+    if not inv or inv.get('classification')!=21 or op=='refresh':
         with c.database(p(j['id']+'.db')) as db:inv=analyze(e,services,j,db)
-        inv['classification']=19
+        inv['classification']=21
         c.write(cache,inv)
     rows={r['key']:r for group in inv['groups'].values() for r in group}
     if op=='sample':

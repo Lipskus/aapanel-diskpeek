@@ -112,7 +112,14 @@
     "Up to date": "Up to date",
     "Release notes": "Release notes",
     "Report a bug": "Report a bug",
-    "Buy me a coffee": "Buy me a coffee"
+    "Buy me a coffee": "Buy me a coffee",
+    "Manual": "Manual",
+    "Ask on startup": "Ask on startup",
+    "Cleanup disabled": "Cleanup disabled",
+    "Cleanup enabled": "Cleanup enabled",
+    "Standard cleanup": "Standard cleanup",
+    "Remind me tomorrow": "Remind me tomorrow",
+    "Local events": "Local events"
   },
   "de": {
     "Overview": "Übersicht",
@@ -227,7 +234,14 @@
     "Up to date": "Aktuell",
     "Release notes": "Versionshinweise",
     "Report a bug": "Fehler melden",
-    "Buy me a coffee": "Spendiere mir einen Kaffee"
+    "Buy me a coffee": "Spendiere mir einen Kaffee",
+    "Manual": "Manuell",
+    "Ask on startup": "Beim Öffnen fragen",
+    "Cleanup disabled": "Bereinigung deaktiviert",
+    "Cleanup enabled": "Bereinigung aktiviert",
+    "Standard cleanup": "Standardbereinigung",
+    "Remind me tomorrow": "Morgen erinnern",
+    "Local events": "Lokale Ereignisse"
   },
   "fra": {
     "Overview": "Aperçu",
@@ -342,7 +356,14 @@
     "Up to date": "À jour",
     "Release notes": "Notes de version",
     "Report a bug": "Signaler un bogue",
-    "Buy me a coffee": "Offrez-moi un café"
+    "Buy me a coffee": "Offrez-moi un café",
+    "Manual": "Manuel",
+    "Ask on startup": "Demander au démarrage",
+    "Cleanup disabled": "Nettoyage désactivé",
+    "Cleanup enabled": "Nettoyage activé",
+    "Standard cleanup": "Nettoyage standard",
+    "Remind me tomorrow": "Me le rappeler demain",
+    "Local events": "Événements locaux"
   },
   "spa": {
     "Overview": "Resumen",
@@ -457,7 +478,14 @@
     "Up to date": "Al día",
     "Release notes": "Notas de la versión",
     "Report a bug": "Informar de un error",
-    "Buy me a coffee": "Invítame a un café"
+    "Buy me a coffee": "Invítame a un café",
+    "Manual": "Manual",
+    "Ask on startup": "Preguntar al abrir",
+    "Cleanup disabled": "Limpieza desactivada",
+    "Cleanup enabled": "Limpieza activada",
+    "Standard cleanup": "Limpieza estándar",
+    "Remind me tomorrow": "Recordar mañana",
+    "Local events": "Eventos locales"
   },
   "pt": {
     "Overview": "Visão geral",
@@ -572,7 +600,14 @@
     "Up to date": "Atualizado",
     "Release notes": "Notas da versão",
     "Report a bug": "Comunicar erro",
-    "Buy me a coffee": "Ofereça-me um café"
+    "Buy me a coffee": "Ofereça-me um café",
+    "Manual": "Manual",
+    "Ask on startup": "Perguntar ao abrir",
+    "Cleanup disabled": "Limpeza desativada",
+    "Cleanup enabled": "Limpeza ativada",
+    "Standard cleanup": "Limpeza padrão",
+    "Remind me tomorrow": "Lembrar amanhã",
+    "Local events": "Eventos locais"
   },
   "vie": {
     "Overview": "Tổng quan",
@@ -687,7 +722,14 @@
     "Up to date": "Đã cập nhật",
     "Release notes": "Ghi chú phát hành",
     "Report a bug": "Báo lỗi",
-    "Buy me a coffee": "Mời tôi một ly cà phê"
+    "Buy me a coffee": "Mời tôi một ly cà phê",
+    "Manual": "Thủ công",
+    "Ask on startup": "Hỏi khi mở",
+    "Cleanup disabled": "Tắt dọn dẹp",
+    "Cleanup enabled": "Bật dọn dẹp",
+    "Standard cleanup": "Dọn dẹp tiêu chuẩn",
+    "Remind me tomorrow": "Nhắc lại ngày mai",
+    "Local events": "Sự kiện cục bộ"
   },
   "ind": {
     "Overview": "Ringkasan",
@@ -802,7 +844,14 @@
     "Up to date": "Sudah terbaru",
     "Release notes": "Catatan rilis",
     "Report a bug": "Laporkan masalah",
-    "Buy me a coffee": "Traktir saya kopi"
+    "Buy me a coffee": "Traktir saya kopi",
+    "Manual": "Manual",
+    "Ask on startup": "Tanya saat dibuka",
+    "Cleanup disabled": "Pembersihan nonaktif",
+    "Cleanup enabled": "Pembersihan aktif",
+    "Standard cleanup": "Pembersihan standar",
+    "Remind me tomorrow": "Ingatkan besok",
+    "Local events": "Peristiwa lokal"
   },
   "ru": {
     "Overview": "Обзор",
@@ -917,7 +966,14 @@
     "Up to date": "Актуальная версия",
     "Release notes": "Что нового",
     "Report a bug": "Сообщить об ошибке",
-    "Buy me a coffee": "Угостить меня кофе"
+    "Buy me a coffee": "Угостить меня кофе",
+    "Manual": "Вручную",
+    "Ask on startup": "Спрашивать при запуске",
+    "Cleanup disabled": "Очистка отключена",
+    "Cleanup enabled": "Очистка включена",
+    "Standard cleanup": "Стандартная очистка",
+    "Remind me tomorrow": "Напомнить завтра",
+    "Local events": "Локальные события"
   },
   "kor": {
     "Overview": "개요",
@@ -1032,7 +1088,14 @@
     "Up to date": "최신 상태",
     "Release notes": "릴리스 노트",
     "Report a bug": "버그 신고",
-    "Buy me a coffee": "커피 한 잔 후원하기"
+    "Buy me a coffee": "커피 한 잔 후원하기",
+    "Manual": "수동",
+    "Ask on startup": "시작 시 묻기",
+    "Cleanup disabled": "정리 비활성화",
+    "Cleanup enabled": "정리 활성화",
+    "Standard cleanup": "기본 정리",
+    "Remind me tomorrow": "내일 알림",
+    "Local events": "로컬 이벤트"
   },
   "uk": {
     "Overview": "Огляд",
@@ -1147,7 +1210,14 @@
     "Up to date": "Актуальна версія",
     "Release notes": "Що нового",
     "Report a bug": "Повідомити про помилку",
-    "Buy me a coffee": "Пригостити мене кавою"
+    "Buy me a coffee": "Пригостити мене кавою",
+    "Manual": "Вручну",
+    "Ask on startup": "Запитувати під час запуску",
+    "Cleanup disabled": "Очищення вимкнено",
+    "Cleanup enabled": "Очищення ввімкнено",
+    "Standard cleanup": "Стандартне очищення",
+    "Remind me tomorrow": "Нагадати завтра",
+    "Local events": "Локальні події"
   },
   "it": {
     "Overview": "Panoramica",
@@ -1262,7 +1332,14 @@
     "Up to date": "Aggiornato",
     "Release notes": "Note di rilascio",
     "Report a bug": "Segnala un problema",
-    "Buy me a coffee": "Offrimi un caffè"
+    "Buy me a coffee": "Offrimi un caffè",
+    "Manual": "Manuale",
+    "Ask on startup": "Chiedi all’avvio",
+    "Cleanup disabled": "Pulizia disattivata",
+    "Cleanup enabled": "Pulizia attivata",
+    "Standard cleanup": "Pulizia standard",
+    "Remind me tomorrow": "Ricordamelo domani",
+    "Local events": "Eventi locali"
   },
   "tur": {
     "Overview": "Genel bakış",
@@ -1377,7 +1454,14 @@
     "Up to date": "Güncel",
     "Release notes": "Sürüm notları",
     "Report a bug": "Hata bildir",
-    "Buy me a coffee": "Bana bir kahve ısmarla"
+    "Buy me a coffee": "Bana bir kahve ısmarla",
+    "Manual": "Elle",
+    "Ask on startup": "Açılışta sor",
+    "Cleanup disabled": "Temizleme kapalı",
+    "Cleanup enabled": "Temizleme açık",
+    "Standard cleanup": "Standart temizleme",
+    "Remind me tomorrow": "Yarın hatırlat",
+    "Local events": "Yerel olaylar"
   },
   "zh": {
     "Overview": "概览",
@@ -1492,7 +1576,14 @@
     "Up to date": "已是最新版本",
     "Release notes": "发行说明",
     "Report a bug": "报告问题",
-    "Buy me a coffee": "请我喝咖啡"
+    "Buy me a coffee": "请我喝咖啡",
+    "Manual": "手动",
+    "Ask on startup": "启动时询问",
+    "Cleanup disabled": "清理已禁用",
+    "Cleanup enabled": "清理已启用",
+    "Standard cleanup": "标准清理",
+    "Remind me tomorrow": "明天提醒",
+    "Local events": "本地事件"
   },
   "cht": {
     "Overview": "概覽",
@@ -1607,7 +1698,14 @@
     "Up to date": "已是最新版本",
     "Release notes": "版本說明",
     "Report a bug": "回報問題",
-    "Buy me a coffee": "請我喝咖啡"
+    "Buy me a coffee": "請我喝咖啡",
+    "Manual": "手動",
+    "Ask on startup": "啟動時詢問",
+    "Cleanup disabled": "清理已停用",
+    "Cleanup enabled": "清理已啟用",
+    "Standard cleanup": "標準清理",
+    "Remind me tomorrow": "明天提醒",
+    "Local events": "本機事件"
   },
   "fa": {
     "Overview": "نمای کلی",
@@ -1722,7 +1820,14 @@
     "Up to date": "به‌روز است",
     "Release notes": "یادداشت‌های انتشار",
     "Report a bug": "گزارش خطا",
-    "Buy me a coffee": "یک قهوه برایم بخر"
+    "Buy me a coffee": "یک قهوه برایم بخر",
+    "Manual": "دستی",
+    "Ask on startup": "هنگام باز کردن بپرس",
+    "Cleanup disabled": "پاک‌سازی غیرفعال",
+    "Cleanup enabled": "پاک‌سازی فعال",
+    "Standard cleanup": "پاک‌سازی استاندارد",
+    "Remind me tomorrow": "فردا یادآوری کن",
+    "Local events": "رویدادهای محلی"
   },
   "ar": {
     "Overview": "نظرة عامة",
@@ -1837,7 +1942,14 @@
     "Up to date": "محدّث",
     "Release notes": "ملاحظات الإصدار",
     "Report a bug": "الإبلاغ عن خطأ",
-    "Buy me a coffee": "اشتر لي قهوة"
+    "Buy me a coffee": "اشتر لي قهوة",
+    "Manual": "يدوي",
+    "Ask on startup": "اسأل عند الفتح",
+    "Cleanup disabled": "التنظيف معطّل",
+    "Cleanup enabled": "التنظيف مفعّل",
+    "Standard cleanup": "التنظيف القياسي",
+    "Remind me tomorrow": "ذكّرني غدًا",
+    "Local events": "أحداث محلية"
   },
   "lo": {
     "Overview": "ພາບລວມ",
@@ -1952,6 +2064,13 @@
     "Up to date": "ເປັນລຸ້ນລ່າສຸດແລ້ວ",
     "Release notes": "ບັນທຶກລຸ້ນ",
     "Report a bug": "ລາຍງານຂໍ້ຜິດພາດ",
-    "Buy me a coffee": "ລ້ຽງກາເຟຂ້ອຍ"
+    "Buy me a coffee": "ລ້ຽງກາເຟຂ້ອຍ",
+    "Manual": "ດ້ວຍຕົນເອງ",
+    "Ask on startup": "ຖາມເມື່ອເປີດ",
+    "Cleanup disabled": "ປິດການລ້າງ",
+    "Cleanup enabled": "ເປີດການລ້າງ",
+    "Standard cleanup": "ລ້າງແບບມາດຕະຖານ",
+    "Remind me tomorrow": "ເຕືອນມື້ອື່ນ",
+    "Local events": "ເຫດການພາຍໃນ"
   }
 }

@@ -37,14 +37,7 @@ def identify(rows,history):
         elif service:hint((project+' / ' if project else '')+service,'metadata','Docker Compose service label.')
         elif title or origin:hint(title or origin,'metadata','Image author metadata · '+('title' if title else 'source repository')+'.')
         else:
-            candidates=set()
-            for cur in live:
-                if not (row.get('size') and cur.get('size') and row.get('created') and cur.get('created') and row['created']<cur['created']):continue
-                if row['size']>=1048576 and abs(row['size']-cur['size'])<=row['size']*.01:
-                    name=text(repository(cur['name']))
-                    if name:candidates.add(name)
-            if len(candidates)==1:hint(next(iter(candidates)),'weak','Only a similar size (±1%) and newer active image. This is a guess. Check ID and source before deletion.')
-            else:hint('Unknown','unknown','Several similar applications.' if candidates else 'No clear metadata or previous tag.')
+            hint('Unknown','unknown','No clear metadata or previous tag.')
 
 def decorate(e,data):
     if data.get('unavailable'):return data

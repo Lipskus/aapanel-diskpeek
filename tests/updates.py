@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as work:
     e = types.SimpleNamespace(c=common, p=lambda name:str(db/name), jobs=lambda:[], ACTIVE=('queued','running'))
     assert u.stage(data,digest(data),v,parent) == u.ROOT
     for p in u.ROOT.rglob('*'):
-        if p.is_file() and p.name!='index.html':
+        if p.is_file():
             assert p.read_bytes()==(project/p.relative_to(parent)).read_bytes(), p
     u.smoke(u.ROOT)
     rejects(lambda:u.stage(data,'0'*64,v,parent))
@@ -78,6 +78,16 @@ with tempfile.TemporaryDirectory() as work:
     release['prerelease']=True
     rejects(u.latest)
     release['prerelease']=False
+    with patch.object(u,'latest',wraps=u.latest) as query:
+        assert u.handle(e,'startup')['mode']=='notify'
+        u.handle(e,'startup')
+        assert query.call_count==1
+        u.handle(e,'disable')
+        common.write(e.p('updates.json'),{})
+        assert u.handle(e,'startup')['mode']=='manual' and query.call_count==1
+        u.handle(e,'notify')
+        u.handle(e,'startup')
+        assert query.call_count==2
     assert not u.handle(e,'check')['available']
     rejects(lambda:u.deploy(e,v,'',digest(data),False))
     info=u.ROOT/'info.json'

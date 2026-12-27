@@ -18,6 +18,25 @@ def private(e):
     s=os.lstat(q)
     require(stat.S_ISDIR(s.st_mode) and not s.st_mode&0o077 and s.st_uid==os.geteuid(),'Invalid quarantine location.')
     return q
+def inspect_record(e,rec):
+    if rec['state'] not in ('pending','restoring','purging'):return rec
+    def check(folder,name):
+        try:
+            with folder as fd:
+                st=os.stat(name,dir_fd=fd,follow_symlinks=False)
+                return 'matches' if stat.S_ISREG(st.st_mode) and stamp(st)[:4]==rec['identity'][:4] else 'different'
+        except FileNotFoundError:return 'missing'
+        except (ValueError,OSError):return 'unverified'
+    if not re.fullmatch('[a-f0-9]{32}',rec['id']):return rec
+    original=check(trusted(e,rec['path']),os.path.basename(rec['path']))
+    @contextlib.contextmanager
+    def store():
+        fd=os.open(private(e),e.FLAGS)
+        try:yield fd
+        finally:os.close(fd)
+    stored=check(store(),rec['id'])
+    return dict(rec,inspection='Original: '+original+' · Quarantine: '+stored)
+
 def qrows(e):
     return sorted([e.c.read(str(f)) for f in Path(private(e)).glob('*.json') if re.fullmatch('[a-f0-9]{32}',f.stem)],key=lambda x:-x['ts'])
 def stamp(s):
@@ -121,10 +140,11 @@ def image_check(row,opts,manual=False):
     services=module('services')
     image=next((x for x in services.docker().get('images',[]) if x['fullId']==row['key']),None)
     eligible(row,image,opts,manual)
-def audit(e,title,detail,paths,results,job=''):
+def audit(e,title,detail,paths,results,job='',run=''):
     with e.c.lock(e.p('review.lock')):
         state=e.c.read(e.p('cleanup.json')) or dict(protected=[],later={},audit=[])
-        state['audit'].insert(0,dict(ts=time.time(),action=title,status=detail,actor='UID 1',job=job,paths=paths,results=results))
+        if run and any(x.get('run')==run for x in state['audit']):return
+        state['audit'].insert(0,dict(run=run,ts=time.time(),action=title,status=detail,actor='UID 1',job=job,paths=paths,results=results))
         state['audit']=state['audit'][:250];durable(e,e.p('cleanup.json'),state)
 def taskstate(e):
     t=e.c.read(e.p('execution.json'))
@@ -136,6 +156,14 @@ def taskstate(e):
                     t.update(state='interrupted',note='Check last action. No retry performed.')
                     durable(e,e.p('execution.json'),t)
         except BlockingIOError:pass
+    if t and t.get('state')=='interrupted' and not t.get('archived'):
+        rows=t.get('steps',[])
+        audit(e,'Interrupted cleanup · '+t['id'], 'interrupted',
+              [r.get('path','') for r in rows],
+              [r.get('result') or ('Unknown outcome · verify manually' if r.get('status')=='Running' else r.get('status','Not started')) for r in rows],
+              t.get('job',''),t['id'])
+        t['archived']=True
+        durable(e,e.p('execution.json'),t)
     return t
 def busy(e):
     return (taskstate(e) or {}).get('state') in ('queued','running')
@@ -178,7 +206,7 @@ def options(e,a):
             require(type(raw[k])==bool,'Invalid switch.');new[k]=raw[k]
     if new['enabled'] and not old['enabled']:require(a('confirm')=='ENABLE','Confirm enabling writes.')
     for k,lo,hi in [('warn',1,99),('critical',2,100),('inode',1,100),('minimum',0,100000),('repeat',1,720),('day',0,6),('quietStart',0,23),('quietEnd',0,23),('days',1,30),('auditDays',1,365),('minAge',7,365),('budget',64,4096)]:
-        label=dict(zip('warn critical inode minimum repeat day quietStart quietEnd days auditDays minAge budget'.split(),['Warning','Alarm','Inode','Free space','Repeat','Day','Quiet hours start','Quiet hours end','Alert history','Operation history','Image age','Budget']))[k]
+        label=dict(zip('warn critical inode minimum repeat day quietStart quietEnd days auditDays minAge budget'.split(),['Warning','Alarm','Inode','Free space','Repeat','Day','Quiet hours start','Quiet hours end','Alert history','Operation history','Incomplete download age','Budget']))[k]
         v=raw.get(k,new[k])
         require(re.fullmatch('[0-9]{1,8}',str(v)) and lo<=int(v)<=hi,label+' · enter an integer from %d to %d.'%(lo,hi))
         new[k]=int(v)
@@ -334,4 +362,4 @@ def handle(e,a,j):
     if upcoming:
         when,name=min(upcoming)
         nextScan=name+' · '+when.astimezone().strftime('%d.%m.%Y %H:%M %Z (%z)')
-    return dict(nextScan=nextScan,indices=indices,options=opts,task=taskstate(e),quarantine=[r for r in q if r['state'] not in ('restored','purged')],store=private(e),usage=usage,tick=e.c.read(e.p('tick.json')),alerts=notify(e,opts),events=(e.c.read(e.p('notifications.json')) or {}).get('history',[]))
+    return dict(nextScan=nextScan,indices=indices,options=opts,task=taskstate(e),quarantine=[inspect_record(e,r) for r in q if r['state'] not in ('restored','purged')],store=private(e),usage=usage,tick=e.c.read(e.p('tick.json')),alerts=notify(e,opts),events=(e.c.read(e.p('notifications.json')) or {}).get('history',[]))

@@ -2,7 +2,7 @@
 <h1 align="center">DiskPeek for aaPanel</h1>
 <p align="center">Find what fills your server, inspect individual files and Docker images, and review every cleanup action before it runs.</p>
 <p align="center">
-  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip">Download DiskPeek 0.20.0</a></strong> ·
+  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip">Download DiskPeek 0.21.0</a></strong> ·
   <a href="#install-or-update">Installation</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="https://buycoffee.to/lipskus">☕ Buy me a coffee</a>
@@ -21,30 +21,38 @@
 2. Upload the ZIP in aaPanel’s third-party plugin installer. The package includes the compiled UI and uses the panel’s Python runtime.
 3. Open DiskPeek and run a full scan. Review the largest areas in **Analyzer**, then open **Cleanup** to inspect individual candidates.
 
-**Before you confirm** — Check which actions are permanent. Moving files to quarantine on the same filesystem does not free space. For Docker images, verify that you can pull or rebuild the image before deleting it.
+**Before you confirm** — Check which actions are permanent. Quarantine is available for existing records only. Review their status before restoring or permanently deleting any file. For Docker images, verify that you can pull or rebuild the image before deleting it.
 
 Upgrading from 0.18? A full scan refreshes category labels. Older history may retain previous labels. Uninstalling keeps settings, history and quarantine in `/var/lib/diskpeek`.
 
 ## Screenshots
 
-These screenshots show DiskPeek 0.19.0 running with synthetic data. Select an image to open it at full size.
+These screenshots show DiskPeek 0.21.0 running with synthetic data. Select an image to open it at full size.
 
 | Where did the space go? | What can I remove? |
 | --- | --- |
 | [![Disk map by category](docs/images/disk-map.png)](docs/images/disk-map.png) | [![Cleanup candidates and safety checks](docs/images/cleanup.png)](docs/images/cleanup.png) |
 | The **disk map** shows how much space each category occupies. | **Cleanup** lists individual candidates and explains the checks they passed. |
 | [![Docker image protected by a linked container](docs/images/docker-image.png)](docs/images/docker-image.png) | [![Review of four permanent operations before confirmation](docs/images/review-plan.png)](docs/images/review-plan.png) |
-| **Docker image details** show why a linked container blocks removal. | **Plan review** separates permanent actions from quarantine and estimates the space you can recover. |
+| **Docker image details** show why a linked container blocks removal. | **Plan review** lists permanent actions and estimates the space you can recover. |
 
 ## Updates
 
-Open **Settings → About DiskPeek**. Choose **Check for updates** to check the latest stable GitHub release. When a newer version is available, review its notes and choose **Install update**. Reopen the plugin after installation.
+Click the version next to the logo or open **Settings → Updates · About DiskPeek**. Choose **Check for updates** to check immediately. Reopen the plugin after installation.
 
-**Automatic updates** are off by default. Enabling this switch authorizes installation of new releases with root privileges, independently of cleanup permissions. DiskPeek adds a daily 04:17 server-time task in `/etc/cron.d/diskpeek_updates`. Turning it off removes this task without changing scan schedules. A missed or busy run waits until the next day. With the switch off, the updater contacts GitHub only on manual requests.
+| Mode | Behavior |
+| --- | --- |
+| Manual | No startup network request to GitHub. Check and install on request. |
+| Ask on startup | Checks GitHub at most once a day when opened. Offers installation if a newer stable version is available. You can postpone the reminder for one day in this browser. |
+| Automatic updates | Runs daily at 04:17 server time as root via `/etc/cron.d/diskpeek_updates`. The timer is independent of scan schedules and cleanup permissions. |
 
-The updater requires outbound HTTPS to GitHub, a standard root-owned aaPanel installation and Linux atomic directory exchange. Scheduled updates also require a running cron service. DiskPeek compares the ZIP with the SHA-256 digest in the GitHub release metadata, validates the archive and checks Python startup before and after the swap. This relies on the security of the publishing GitHub account. A failed post-install check triggers rollback. Each successful update retains its predecessor in a private `.diskpeek-backup-*` directory beside the plugin. About shows the most recent backup path. These backups have no automatic expiration. The updater does not run installation scripts or replace scan data in `/var/lib/diskpeek`.
+The default is **Ask on startup**. Existing automatic timers remain enabled. Selecting either other mode removes the automatic timer. A missed or busy scheduled run waits until the next day.
 
-![About DiskPeek with automatic updates disabled](docs/images/about.png)
+The updater requires outbound HTTPS to GitHub, a standard root-owned aaPanel installation and Linux atomic directory exchange. Scheduled updates also require a running cron service. DiskPeek compares the ZIP with the SHA-256 digest in the GitHub release metadata, validates the archive and checks Python startup before and after the swap. This relies on the security of the publishing GitHub account. A failed post-install check triggers rollback. Each successful update retains its predecessor in a private `.diskpeek-backup-*` directory beside the plugin. About lists backup paths and total usage. These backups have no automatic expiration. The updater does not run installation scripts or replace scan data in `/var/lib/diskpeek`.
+
+![Update preferences](docs/images/about.png)
+
+[Preview the startup prompt with a simulated future version](docs/images/update-prompt.png) · [Audit follow-up and validation limits](docs/releases/audit-0.21.md)
 
 ## Panel integration
 
@@ -62,10 +70,11 @@ Use Linux with Node.js, npm and Python 3. Run the following in a disposable deve
 npm ci
 npm run build
 python3 tests/updates.py
-python3 -m pip install playwright
+python3 -m pip install -r requirements-test.txt
 python3 -m playwright install chromium
 cd tests
 mkdir -p artifacts
+python3 audit21.py
 python3 about.py
 python3 locales.py
 python3 ui18.py

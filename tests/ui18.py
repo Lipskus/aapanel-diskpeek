@@ -38,15 +38,16 @@ with sync_playwright() as pw:
  nav('plan');log('plan');shot('clean18')
  click('Docker images');shot('dock18')
  page.locator('.image15 button').first.click();click('Close preview') if False else page.keyboard.press('Escape')
- page.get_by_text('Select standard items').first.click();click('Check plan');log('checked');shot('summary18')
+ page.get_by_text('Add standard items').first.click();click('Check plan');log('checked');shot('summary18')
  click('Back')
  nav('areas')
- for k in ['backup','logs','docker','panel','system','sites','web','data','service','duplicates','map']:
+ for k in ['backup','logs','panel','system','web','data','duplicates','map']:
   page.locator('select[aria-label="Specialized view"]').select_option(k);page.wait_for_timeout(350);log(k)
   if k=='backup':
    shot('backup18');page.locator('.diag select').first.select_option(label='Protected')
    assert 'Review required' not in page.locator('.diag tbody').first.inner_text() and page.locator('.diag tbody tr').count()==3
- for k in ['Directories','Files','History','Operations','Settings','Schedules','Notifications']:click(k)
+ for k in ['Sites','Docker']:page.locator('.sub button').filter(has_text=k).first.click()
+ for k in ['Directories','Files','History','Operations','Settings','Schedules','Local events']:click(k)
  print(errors);assert not errors
  b.close()
 srv.shutdown();shutil.rmtree(tmp)

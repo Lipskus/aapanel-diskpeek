@@ -19,8 +19,13 @@ const icons={Package,FileClock,ListChecks,ClipboardCheck,Check,SlidersHorizontal
 const win=window as any
 const api=async(method:string,params:any={})=>{
  let url='/plugin?action=a&name=diskpeek&s='+method,r
- if(win.jQuery?.ajax)r=await win.jQuery.ajax({url,headers:{'X-DiskPeek':'1'},type:'POST',data:params,timeout:method==="updates"?60000:30000})
- else r=await(await fetch(url,{method:'POST',headers:{'X-DiskPeek':'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})},body:new URLSearchParams(params)})).json()
+ if(win.jQuery?.ajax)r=await win.jQuery.ajax({url,headers:{'X-DiskPeek':'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})},type:'POST',data:params,timeout:method==="updates"?60000:30000})
+ else {
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),method==='updates'?60000:30000)
+  try{r=await(await fetch(url,{method:'POST',signal:controller.signal,headers:{'X-DiskPeek':'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})},body:new URLSearchParams(params)})).json()}
+  catch{throw Error('Connection interrupted. Refresh status before retrying an action.')}
+  finally{clearTimeout(timeout)}
+ }
  if(typeof r==='string')r=JSON.parse(r)
  if(r?.data?.ok!==undefined)r=r.data
  if(!r?.ok)throw Error(r?.error||r?.msg||'Check aaPanel session.')
@@ -35,7 +40,7 @@ const app=createApp({render,setup(){
  const num=(n:number)=>Number(n||0).toLocaleString(locale.value)
  const date=(n:number)=>n?new Date(n*1000).toLocaleString(locale.value):'—'
  const state:any={queued:'Queued',running:'Scanning',done:'Completed',partial:'Partial result',cancelled:'Cancelled',failed:'Error'}
- const days=ref(7),extra=ref(false),branches=ref<any>({}),phase=ref(1),selectedMode=ref('full')
+ const days=ref(7),extra=ref(false),branches=ref<any>({})
  const navigation=[['home','LayoutDashboard','Overview'],['areas','ChartPie','Analyzer'],['plan','Brush','Cleanup'],['history','History','History'],['settings','Settings','Settings']]
  const good=computed(()=>boot.value.history?.find(x=>x.id===boot.value.usable))
  function latest(){const b=boot.value;job.value=b.job&&!['queued','running','done'].includes(b.job.state)&&good.value?good.value:b.job}
@@ -103,11 +108,15 @@ const app=createApp({render,setup(){
   if(busy.value||active.value||ux.dirty&&tab.value==='settings'&&!window.confirm('Discard unsaved changes and start scan?'))return
   if(ux.dirty&&tab.value==='settings')ux.discard()
   busy.value=true;err.value=''
-  try{job.value=await api('start_scan',{root:scope.value,mode,...(subdir?{subdir,job:job.value.id}:{})});modal.value='';go('home');phase.value=1;stop.value=false;poll();ux.send()}catch(e){fail(e)}finally{busy.value=false}
+  const lim=boot.value.limits?.[mode]
+  const risk=lim&&lim.estimate>lim.available
+  if(risk&&!window.confirm('Previous index: '+bytes(lim.estimate)+'. Available: '+bytes(lim.available)+'. Scan may be incomplete and older scans may be removed. Continue?')){busy.value=false;return}
+  try{job.value=await api('start_scan',{root:scope.value,mode,acceptPartial:risk?'YES':'',...(subdir?{subdir,job:job.value.id}:{})});modal.value='';go('home');stop.value=false;poll();ux.send()}catch(e){fail(e)}finally{busy.value=false}
  }
  async function cancel(){try{await api('cancel_job',{job:job.value.id});stop.value=true}catch(e){fail(e)}}
  const svc=ref<any>(null),serviceNote=ref(''),needle=ref(''),group=ref('images'),selected=ref<any>(null)
- const matches=computed(()=>((tab.value==='sites'?svc.value?.rows:svc.value?.[group.value])||[]).filter(r=>(group.value!=='images'||tab.value!=='docker'||!hist.image||(hist.image==='free'?r.refs===0:hist.image==='tag'?r.name==='Untagged':r.refs>0))&&[r.name,r.id,r.hint?.app,r.fullId,r.path,r.info,r.project,...(r.aliases||[])].join(' ').toLowerCase().includes(needle.value.toLowerCase())))
+ const siteOrder=ref('size')
+ const matches=computed(()=>((tab.value==='sites'?svc.value?.rows:svc.value?.[group.value])||[]).filter(r=>(group.value!=='images'||tab.value!=='docker'||!hist.image||(hist.image==='free'?r.refs===0:hist.image==='tag'?r.name==='Untagged':r.refs>0))&&[r.name,r.id,r.hint?.app,r.fullId,r.path,r.info,r.project,...(r.aliases||[])].join(' ').toLowerCase().includes(needle.value.toLowerCase())).sort((a,b)=>tab.value==='sites'&&siteOrder.value==='growth'?(b.delta??-Infinity)-(a.delta??-Infinity):0))
  const site=computed(()=>selected.value||matches.value[page.value*50])
  const rev=reactive(review(api,tab,job,fail,modal,active,r=>w.status(r)))
  const hist=historyTools(api,boot,job,rev,fail,go,tab,site)
@@ -136,13 +145,23 @@ const app=createApp({render,setup(){
    catch(e){up.error=e.message||'Update service unavailable. Refresh to check status.'}
    finally{up.busy=''}
   },
-  toggle(event){
-   const on=event.target.checked
-   event.target.checked=!!up.data.enabled
+  settings(){modal.value='';go('settings');ux.section='About DiskPeek'},
+  async startup(){
+   await up.run('startup')
+   const data=up.data
+   if(!data?.available||data.mode!=='notify'||tab.value!=='home'||active.value||ux.running||ux.dialog||modal.value||busy.value)return
+   try{if(Number(localStorage.getItem('diskpeek.later.'+data.latest))>Date.now())return}catch{}
+   modal.value='update'
+  },
+  later(){try{localStorage.setItem('diskpeek.later.'+up.data.latest,String(Date.now()+86400000))}catch{}modal.value=''},
+  mode(key){
+   if(up.data.mode===key)return
+   if(key==='notify'){up.run('notify');return}
+   const on=key==='auto'
    if(!on||window.confirm('Allow DiskPeek to download and install stable GitHub releases as root every day without further confirmation?'))up.run(on?'enable':'disable')
   },
-  install(){
-   if(window.confirm('Install DiskPeek '+up.data.latest+' from GitHub now? Reopen the plugin after installation.'))up.run('install')
+  async install(){
+   if(window.confirm('Install DiskPeek '+up.data.latest+' from GitHub now? Reopen the plugin after installation.')){await up.run('install');if(up.data?.current!==__DP_VERSION__&&!up.error)up.settings()}
   }
  })
  watch(()=>tab.value==='settings'&&ux.section==='About DiskPeek',show=>{if(show)up.run('status')})
@@ -150,7 +169,7 @@ const app=createApp({render,setup(){
  watch(()=>rev.data?.protected?.join('|')+'#'+rev.data?.later?.join('|'),(v,prev)=>{if(prev!=='undefined#undefined'&&v!=='undefined#undefined'&&w.ready&&w.current&&!ux.running)w.analyze(false,w.adv)})
  watch(()=>w.preview,(next,prev)=>{if(next){const origin=shadow.activeElement as HTMLElement;setTimeout(()=>{if(w.preview)el.querySelector<HTMLElement>('.details15 button')?.focus()},10);lastFocus=origin}else if(prev){const origin=lastFocus;setTimeout(()=>origin?.focus(),0)}})
  let lastFocus:HTMLElement|null=null
- const outside=ref(false),areaFilter=ref(''),moreMenu=ref(false),back=ref<any>(null)
+ const outside=ref(false),partFilter=ref(''),areaFilter=ref(''),moreMenu=ref(false),back=ref<any>(null)
  function trapImage(e){
   const btns=Array.from(el.querySelectorAll<HTMLElement>('.details15 button:not(:disabled)'))
   if(e.shiftKey&&shadow.activeElement===btns[0]){e.preventDefault();btns[btns.length-1]?.focus()}
@@ -162,32 +181,36 @@ const app=createApp({render,setup(){
   try{
    const d=await api('details',{item:id,job:j})
    if(n!==seq||job.value.id!==j||!d.item)return
-   if(tab.value==='files')back.value={j,outside:outside.value,area:areaFilter.value,q:q.value,kind:kind.value,owner:owner.value,minimum:minimum.value,ext:ext.value,since:since.value,extra:extra.value,sort:sort.value,asc:asc.value,page:page.value,id,top:el.querySelector('.results .scroll')?.scrollTop||0}
+   if(tab.value==='files')back.value={j,outside:outside.value,area:areaFilter.value,part:partFilter.value,q:q.value,kind:kind.value,owner:owner.value,minimum:minimum.value,ext:ext.value,since:since.value,extra:extra.value,sort:sort.value,asc:asc.value,page:page.value,id,top:el.querySelector('.results .scroll')?.scrollTop||0}
    go('tree',true);parent.value=d.item.parent||1;page.value=d.folderPage||0;await fetchRows(id)
   }catch(e){if(n===seq)fail(e)}
  }
+ const contexts=new Map()
  function go(t,skip=false){
   if(t==='tips')t='areas'
   if(tab.value==='settings'&&t!=='settings'&&ux.dirty&&!window.confirm('Settings have not been saved. Discard changes?'))return
   if(tab.value==='settings'&&t!=='settings'&&ux.dirty)ux.discard()
   moreMenu.value=false;w.preview=null;if(t!=='wizard')w.pane=false
-  if(t==='plan'){if(!w.current&&good.value&&!active.value){job.value=good.value;go('home');setTimeout(()=>w.openPlan(),20);return}w.openPlan();return}
-  const saved=t==='files'&&tab.value==='tree'&&back.value?.j===job.value?.id?back.value:null
+  if(t==='plan'){if(!w.current&&good.value&&!active.value){if(!window.confirm('Cleanup requires a different full scan. Switch from '+(job.value?.root||'/')+' · '+date(job.value?.created)+' to '+good.value.root+' · '+date(good.value.created)+'?'))return;job.value=good.value;go('home');setTimeout(()=>w.openPlan(),20);return}w.openPlan();return}
+  if(!skip&&['files','tree'].includes(tab.value)&&job.value){
+   contexts.set(tab.value,{j:job.value.id,parent:parent.value,outside:outside.value,area:areaFilter.value,part:partFilter.value,q:q.value,kind:kind.value,owner:owner.value,minimum:minimum.value,ext:ext.value,since:since.value,extra:extra.value,sort:sort.value,asc:asc.value,page:page.value,id:detail.value?.item?.id,top:el.querySelector('.results .scroll')?.scrollTop||0})
+  }
+  const saved=t==='files'&&tab.value==='tree'&&back.value?.j===job.value?.id?back.value:!skip&&contexts.get(t)?.j===job.value?.id?contexts.get(t):null
   if(t!=='tree')back.value=null
   ux.msg='';if(['settings','progress','quarantine','plan'].includes(t))ux.send()
   if(t==='home'&&rev.data&&rev.data.job!==job.value?.id)rev.data=null
   rev.enter(t)
   svc.value=null;serviceNote.value='';needle.value='';group.value='images';selected.value=null
   seq++;gen++;clearTimeout(searchTimer);tab.value=t;detail.value=null;list.value={rows:[]};parent.value=1;sort.value='size';asc.value=false;q.value=kind.value=owner.value=ext.value=since.value=minimum.value='';page.value=0;loading.value=false
-  branches.value={};extra.value=false;areaFilter.value='';outside.value=false
-  if(saved){outside.value=saved.outside;areaFilter.value=saved.area;q.value=saved.q;kind.value=saved.kind;owner.value=saved.owner;minimum.value=saved.minimum;ext.value=saved.ext;since.value=saved.since;extra.value=saved.extra;sort.value=saved.sort;asc.value=saved.asc;page.value=saved.page;fetchRows(saved.id,saved.top)}
+  branches.value={};extra.value=false;areaFilter.value='';partFilter.value='';outside.value=false
+  if(saved){parent.value=saved.parent||1;outside.value=saved.outside;areaFilter.value=saved.area;partFilter.value=saved.part||'';q.value=saved.q;kind.value=saved.kind;owner.value=saved.owner;minimum.value=saved.minimum;ext.value=saved.ext;since.value=saved.since;extra.value=saved.extra;sort.value=saved.sort;asc.value=saved.asc;page.value=saved.page;fetchRows(saved.id,saved.top)}
   else if(!skip&&(t==='tree'||t==='files'))fetchRows()
   if(['sites','docker','compare'].includes(t))loadService()
   el.querySelector('main')?.scrollTo(0,0)
  }
  async function fetchRows(target=0,top=-1){
   const n=++seq;loading.value=true;err.value=''
-  try{const data=await api('browse',{job:job.value.id,item:parent.value,view:tab.value,area:areaFilter.value,outside:outside.value?1:0,page:page.value,sort:sort.value,asc:asc.value?1:0,q:q.value,minimum:minimum.value,owner:owner.value,ext:ext.value,since:since.value?Math.floor(Date.parse(since.value)/1000):'',kind:kind.value})
+  try{const data=await api('browse',{job:job.value.id,item:parent.value,view:tab.value,area:areaFilter.value,part:partFilter.value,outside:outside.value?1:0,page:page.value,sort:sort.value,asc:asc.value?1:0,q:q.value,minimum:minimum.value,owner:owner.value,ext:ext.value,since:since.value?Math.floor(Date.parse(since.value)/1000):'',kind:kind.value})
   if(n===seq){
     list.value=data;branches.value={}
     if(target){
@@ -200,7 +223,7 @@ const app=createApp({render,setup(){
    }}catch(e){if(n===seq)fail(e)}finally{if(n===seq)loading.value=false}
  }
  function filter(){clearTimeout(searchTimer);page.value=0;searchTimer=setTimeout(fetchRows,350)}
- function files(k,area='',protectedOnly=false){go('files',true);outside.value=protectedOnly;areaFilter.value=area;kind.value=k;fetchRows()}
+ function files(k,area='',protectedOnly=false,part=''){go('files',true);partFilter.value=part;outside.value=protectedOnly;areaFilter.value=area;kind.value=k;fetchRows()}
  function folder(n){tab.value='tree';kind.value=owner.value=minimum.value=ext.value=since.value='';parent.value=n||1;page.value=0;q.value='';detail.value=null;gen++;fetchRows()}
  async function show(row){const token=++gen;try{const d=await api('details',{item:row.id,job:job.value.id});if(gen===token){detail.value=d;if(el.clientWidth<=850)el.querySelector("main")?.scrollTo(0,0)}}catch(e){fail(e)}}
  function ordering(k){asc.value=sort.value===k?!asc.value:k==='name';sort.value=k;page.value=0;fetchRows()}
@@ -239,9 +262,9 @@ const app=createApp({render,setup(){
   const index=items.indexOf(shadow.activeElement as HTMLElement)
   if(index<0||e.shiftKey&&index===0||!e.shiftKey&&index===items.length-1){e.preventDefault();items[e.shiftKey?items.length-1:0].focus()}
  })
- init()
+ init().then(()=>{if(boot.value.roots.length)up.startup()})
  onUnmounted(()=>{shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
- return {...shell,up,tr,locale,direction,good,axis,w,plural,outside,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,selected,matches,site,loadService,days,extra,branches,phase,selectedMode,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,filter,files,folder,show,ordering,preview,download,clipboard}
+ return {...shell,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,filter,files,folder,show,ordering,preview,download,clipboard}
 }})
 app.component('Ico',(props:any)=>h(icons[props.n],{size:props.s||16,strokeWidth:1.9}))
 app.mount(el)

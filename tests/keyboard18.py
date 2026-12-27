@@ -34,8 +34,8 @@ with sync_playwright() as pw:
  errors=[]
  page.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' else None)
  home();page.locator('[data-nav=plan]').click()
- page.get_by_text('Select standard items').wait_for()
- page.get_by_text('Select standard items').focus();page.keyboard.press('Enter')
+ page.get_by_text('Add standard items').wait_for()
+ page.get_by_text('Add standard items').focus();page.keyboard.press('Enter')
  page.wait_for_timeout(180)
  assert '· 4' in page.locator('[data-nav=plan]').inner_text()
  page.reload();page.wait_for_timeout(1000)

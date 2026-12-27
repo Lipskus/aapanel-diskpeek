@@ -30,7 +30,7 @@ assert d['later']
 op('options',options=json.dumps(dict(enabled=True,root=str(f))),confirm='ENABLE')
 assert not any(r['group']=='hold' for r in op('wiz_files')['rows'])
 api('diagnostics',operation='restore_tip',key=r['path'],job=j,version=d['version'])
-assert any(r['group']=='hold' for r in op('wiz_files')['rows'])
+assert not any(r['group']=='hold' for r in op('wiz_files')['rows'])
 r=next(r for r in op('wiz_files')['rows'] if r['group']=='apt')
 a=op('wiz_check',keys=json.dumps([r['token']]))
 doc=e.c.read(str(tmp/'state/wizard.json'));doc['until']=time.time()-1;e.c.write(str(tmp/'state/wizard.json'),doc)

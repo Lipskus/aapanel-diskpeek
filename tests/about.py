@@ -14,32 +14,43 @@ with sync_playwright() as pw:
  page.on('pageerror',lambda e: errors.append(str(e)))
  calls=[]
  def route(r):
+  if 's=bootstrap' in r.request.url or 's=operations' in r.request.url:
+   resp=r.fetch()
+   r.fulfill(response=resp,body=resp.text().replace(str(f),'/'))
+   return
   if 's=updates' not in r.request.url:return r.continue_()
   action=urllib.parse.parse_qs(r.request.post_data)['actionName'][0]
   calls.append(action)
-  r.fulfill(json={'ok':True,'data':dict(current='0.20.0',enabled=action=='enable',available=action=='check',latest='0.21.0' if action=='check' else '',checked=0)})
+  r.fulfill(json={'ok':True,'data':dict(current='0.21.0',mode={'enable':'auto','disable':'manual'}.get(action,'notify'),enabled=action=='enable',available=action in ('startup','check'),latest='0.22.0' if action in ('startup','check') else '0.21.0',checked=1798374312)})
  page.route('**/plugin?**',route)
  page.goto('http://127.0.0.1:%s'%srv.server_port)
  page.evaluate("document.documentElement.className='dark'")
- page.locator('[data-nav=settings]').click()
- page.get_by_text('About DiskPeek',exact=True).first.click()
- toggle=page.get_by_role('switch')
- toggle.wait_for()
- page.wait_for_timeout(300)
- assert page.locator('.about20 a').count()==4
- assert not toggle.is_checked()
- page.locator('.dp').screenshot(path='artifacts/about.png')
+ page.locator('.update21').wait_for()
+ page.locator('.dp').screenshot(path='artifacts/prompt21.png')
+ assert calls==['startup']
  page.once('dialog',lambda d:d.dismiss())
- toggle.click()
- assert calls==['status'] and not toggle.is_checked()
+ page.locator('.update21 button.green').click()
+ assert 'install' not in calls
+ page.get_by_text('Remind me tomorrow').click()
+ page.reload()
+ page.locator('[data-nav=settings]').click()
+ page.get_by_text('Updates · About DiskPeek',exact=True).click()
+ def mode(title):return page.locator('.modes21 button').filter(has_text=title)
+ mode('Ask on startup').wait_for()
+ page.evaluate("document.documentElement.className='dark'")
+ page.locator('.dp.dark').screenshot(path='artifacts/about21.png')
+ assert page.locator('.about20 a').count()==4
+ page.once('dialog',lambda d:d.dismiss())
+ mode('Automatic updates').click()
+ assert 'enable' not in calls
  page.once('dialog',lambda d:d.accept())
- toggle.click()
- page.locator('[role=switch]:checked').wait_for()
- toggle.click()
- page.locator('[role=switch]:not(:checked)').wait_for()
+ mode('Automatic updates').click()
+ page.locator('.modes21 .sel').filter(has_text='Automatic updates').wait_for()
+ mode('Manual').click()
+ page.locator('.modes21 .sel').filter(has_text='Manual').wait_for()
  page.get_by_text('Check for updates').click()
- page.get_by_text('Install update',exact=False).first.wait_for()
- assert calls==['status','enable','disable','check']
+ page.locator('.about20 button.green').wait_for()
+ assert calls[-3:]==['enable','disable','check'],calls
  page.set_viewport_size({'width':420,'height':800})
  assert page.locator('.about20').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
  assert not errors,errors

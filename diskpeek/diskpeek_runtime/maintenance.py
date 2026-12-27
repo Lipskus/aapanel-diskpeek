@@ -80,7 +80,7 @@ def inspect(e,j,opts,days):
                 require(not any(overlap(x) for x in roots),'Protected or deferred data in rotation scope.')
             summary=', '.join(targets) or 'Verify paths in profile'
             directives=[m.decode('ascii') for m in re.findall(rb'(?m)^\s*(rotate[ \t]+-?\d+|daily|weekly|monthly|copytruncate|compress|postrotate|prerotate|lastaction|firstaction|size[ \t]+[0-9kMG]+)\b',profileText)]
-            rows.append(dict(preview=summary+' · '+', '.join(directives[:12]),group='rotate',label='Log rotation',action='Rotation',key=profile,path=title+' · '+path,signature=sig,size=0,estimate=0,service=True))
+            notes.append('Rotation profile (diagnostic only): '+profile+' · '+summary+' · '+', '.join(directives[:12]))
             found.add(title)
         except (ValueError,OSError) as exc:notes.append(title+' · '+profile+' · '+(str(exc) if isinstance(exc,ValueError) else 'tool or profile unavailable · code '+str(exc.errno)))
     missing=sorted(set(PROFILES.values())-present)
@@ -94,8 +94,4 @@ def perform(e,task,r,opts):
         require(re.fullmatch('[a-f0-9]{32}',mid) and r['days'] in (7,14,30,60,90,180,365),'Invalid retention.')
         command([JOURNAL,'--directory='+STORE+'/'+mid,'--vacuum-time=%dd'%r['days']])
         return 'Journal retention applied'
-    path=BASE+'/'+r['key']
-    command([ROTATE,'--debug','--force',path])
-    require(digest(path)==r['signature'],'Rotation profile changed.')
-    command([ROTATE,'--force',path])
-    return 'Rotation ran according to profile'
+    raise ValueError('Forced rotation is not supported.')

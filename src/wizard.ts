@@ -17,12 +17,8 @@ const specs=[
  ['logs','ScrollText','Archived logs','Rotated · over 90 days','Compressed web log detected','No open files detected','Check retention requirements. Permanent deletion without quarantine.'],
  ['backup','Archive','Old backups','Site backups older than 30 days','Newer archives counted','Archive format recognized','Headers cannot prove completeness. Test restoration of a newer backup.'],
  ['dbarchive','ScrollText','Archived database logs','Rotated','Extension and compression verified','Excludes active logs and binlogs','MySQL and MariaDB .err and .log archives. Deletion is permanent.'],
- ['pyc','Files','Stale Python cache','Over 30 days · newer source','Matching CPython format','Newer .py file exists','Stale bytecode from this interpreter only. Source files are retained.'],
- ['build','Layers','Build leftovers','PHP and Nginx · over 90 days','ELF object recognized','Build directory verified','Rebuilding may need .o files. Skip during compilation.'],
  ['journal','ScrollText','systemd journals','Local journal archives','Local directory verified','journalctl available','Systemd selects archives by retention. Active journals remain. Savings are measured after execution.'],
- ['rotate','ScrollText','Log rotation','Server logrotate profiles','Profile owner checked','Extra confirmation required','Forced rotation runs scripts and retention rules for the entire profile. It may delete older logs, reload services or temporarily increase usage.'],
  ['account','Package','User cache','pip and Composer archives, npm logs, temporary Yarn and pnpm files · 90 days','Owner matches /home account','Deletion with account privileges','Verify download availability. Shared package stores remain protected.'],
- ['hold','FileClock','Interrupted downloads','.part and .crdownload files','File and directory identity verified','Same-disk quarantine','You can restore this file. Moving it frees no space.']
 ]
 export function wizard(api,job,boot,ux,tab,go,bytes,modal){
  let ticket=0,dead=false
@@ -46,7 +42,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
    local=local===true
    if(local&&!window.confirm('This local report exposes image names and full IDs, dates, detected apps and container names. Keep it private. Continue?'))return
    const selected=new Set(w.sel), stats=w.stats, safe=new Set(w.groups.filter(g=>g.safe).map(g=>g.id))
-   const doc={version:'0.20.0',utc:new Date().toISOString(),scanUTC:new Date(job.value.created*1000).toISOString(),mode:'unified',policy:{...w.policy},
+   const doc={version:__DP_VERSION__,utc:new Date().toISOString(),scanUTC:new Date(job.value.created*1000).toISOString(),mode:'unified',policy:{...w.policy},
     fileCounts:w.fileCounts,privacy:local?'local-docker':'anonymous',checked:w.checked,candidates:w.candidates,skipped:w.skipped,reasons:w.reasons,summary:w.summary,selectedBytes:w.estimate,
     docker:{inventory:local?w.catalog:undefined,images:stats.images,unused:stats.unused,stopped:stats.stopped,buildBytes:stats.buildBytes,blocked:(stats.blockedImages||[]).map((r,i)=>({id:i+1,reason:r.why,size:r.size}))},
     growth:(stats.growth||[]).map(({id,delta,seconds})=>({id,delta,seconds})),
@@ -55,7 +51,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     excluded:w.excluded.map(({key,group,size,why,status})=>({id:key,group,size,why,status}))}
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));a.download='DiskPeek-'+job.value.id.slice(0,8)+(local?'-local-docker.json':'-analysis.json');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
   },
-  policy:{days:90,backupDays:30,keep:3,journalDays:30},periods:[7,14,30,60,90,180,365],profiles:false,summary:{},
+  policy:{days:90,backupDays:30,keep:3,journalDays:30},periods:[7,14,30,60,90,180,365],summary:{},
   areaId:'',reasons:{},stats:{},step:1,adv:false,rows:[],sel:[],loading:false,working:false,error:'',notes:[],skipped:0,cap:null,phase:0,goal:0,focus:'apt',now:Date.now(),began:0,elapsed:0,approval:'',until:0,word:'',consent:false,restore:false,retention:false,rebuild:false,showAll:false,runId:'',target:0,ready:false,
   names:['Selection','Plan check','Result'],
   showEmpty:false,reviewFilter:'unknown',series:[],marks:[],
@@ -94,7 +90,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
    if(w.selected(r))return 'In plan'
    if(w.row(r))return 'Review required'
    const x=w.excludedIndex.get(String(r.id))
-   return x?({needed:'Needed',protected:'Protected',unknown:'Not checked'})[x.status]:r.action==='Overview'?'Manual':'Out of scope'
+   return x?({needed:'Needed',protected:'Protected',unknown:'Not checked'})[x.status]:r.action==='Overview'?'Manual':'Outside cleanup rules'
   },
   get risky(){return w.planned.some(g=>!g.safe)},
   forecast(r){return r.otherDisk?'Other or unknown disk':r.service?'After execution':r.image&&r.unique==null?'Unknown':bytes(r.estimate)},
@@ -111,17 +107,12 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
   openPlan(){if(ux.running)return w.resume();if(!w.current){modal.value='scan';return}w.analyze(true,true,w.planned[0]?.id||'')},
   get summaryRows(){return w.snapshot},
   get dashboardTotal(){return sum(w.snapshot)},
-  get dashboardSafe(){return sum(w.snapshot.filter(x=>specs.slice(0,7).some(g=>g[0]===x.group)))},
+  get dashboardSafe(){return sum(w.snapshot.filter(x=>w.isStandard(x.group)))},
   get cards(){return w.groups.map(g=>{const rows=w.snapshot.filter(x=>x.group===g.id);return {...g,rows,value:sum(rows)}}).filter(g=>g.rows.length).sort((a,b)=>b.value-a.value).slice(0,4)},
   get ring(){
    const disk=job.value?.disk
    if(!disk||!disk.total)return ''
-   const colors=['#00b566','#3098f4','#19bead','#8d70e8','#ffa83e','#4bbce6','#7a919e','#9eacb4']
-   const cats=Object.values(job.value.categories||{}).map(Number).filter(x=>x>0).sort((a,b)=>b-a)
-   let used=Math.min(100,disk.used*100/disk.total),end=0
-   const pieces=cats.map((v,i)=>{const a=end;end=Math.min(used,end+100*v/disk.total);return colors[i%8]+' '+a+'% '+end+'%'})
-   if(end<used)pieces.push('#8093a8 '+end+'% '+used+'%')
-   pieces.push('var(--line) '+used+'% 100%')
+   const used=Math.min(100,disk.used*100/disk.total)
    return 'conic-gradient(var(--g) '+used+'%,var(--line) 0)'
   },
   get batches(){
@@ -142,41 +133,43 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     if(id==='journal')desc='Keep the last '+w.policy.journalDays+' days'
     const match=job.value?.survey?.patterns?.[id]
     const why=Object.keys(w.reasons).find(k=>k.startsWith(name+' · '))?.split(' · ').slice(1).join(' · ')
-    const reason=id==='docker'&&w.stats.images==null?(w.stats.dockerError||'Not checked · scan / first'):why||(id==='docker'?(w.stats.unused?'Deletion requirements not verified':'No confirmed unreferenced images'):id==='rotate'?'Check logrotate profile availability':id==='journal'?'No eligible archives':match?'Check limit reached or verification incomplete':'No matching files')
-    return {match,reason,id,idx,icon,name,desc,a,b,note,rows,picked,value:sum(rows),safe:idx<7}
+    const reason=id==='docker'&&w.stats.images==null?(w.stats.dockerError||'Not checked · scan / first'):why||(id==='docker'?(w.stats.unused?'Deletion requirements not verified':'No confirmed unreferenced images'):id==='journal'?'No eligible archives':match?'Check limit reached or verification incomplete':'No matching files')
+    return {match,reason,id,idx,icon,name,desc,a,b,note,rows,picked,value:sum(rows),safe:w.isStandard(id)}
   })},
   get shown(){return w.groups.filter(g=>w.adv||g.safe)},
   get popular(){return w.groups.filter(g=>g.rows.length).sort((a,b)=>b.value-a.value).slice(0,4)},
   get item(){return w.groups.find(g=>g.id===w.focus)||w.groups[0]},
   get chosen(){const set=new Set(w.sel);return w.rows.filter(r=>set.has(r.token))},
-  get total(){return sum(w.rows)},get safe(){return sum(w.rows.filter(r=>['apt','temp','web','man','aptcache','piphttp','metadata'].includes(r.group)))},
+  get total(){return sum(w.rows)},get safe(){return sum(w.rows.filter(r=>w.isStandard(r.group)))},
   get estimate(){return sum(w.chosen)},get left(){return Math.max(0,Math.ceil((w.until-w.now)/1000))},
-  get safeRows(){return w.rows.filter(r=>['apt','temp','web','man','aptcache','piphttp','metadata'].includes(r.group))},
-  get hold(){return w.chosen.filter(r=>r.group==='hold')},
+  isStandard(id){return !!boot.value.standard?.includes(id)},
+  get additions(){const keys=new Set(w.sel);return w.safeRows.filter(r=>!keys.has(r.token)).slice(0,Math.max(0,500-w.sel.length))},
+  get exceptions(){return w.chosen.filter(r=>!w.isStandard(r.group)).length},
+  get safeRows(){return w.rows.filter(r=>w.isStandard(r.group))},
+  
   get planned(){return w.groups.filter(g=>g.picked.length)},
   get goalBytes(){return Math.round(Number(w.goal)*1073741824)||0},
-  get hasLogs(){return ['logs','panel','npm','dbarchive','rotate','journal'].some(k=>w.has(k))},
+  get hasLogs(){return ['logs','panel','npm','dbarchive','journal'].some(k=>w.has(k))},
   get areas(){return (job.value?.areas||[]).slice().sort((a,b)=>b.size-a.size)},
   get area(){return w.areas.find(x=>x.id===w.areaId)||w.areas[0]},
   get empty(){return w.ready&&!w.shown.some(g=>g.rows.length)},
-  get permitted(){return w.current&&w.ready&&!w.hidden&&w.sel.length&&w.sel.length===w.chosen.length&&!!w.approval&&w.localOK&&ux.data.options.enabled&&(w.risky||w.consent)&&(!w.has('rotate')||w.profiles)&&(!w.has('backup')||w.restore)&&(!w.hasLogs||w.retention)&&(!w.tagged||w.rebuild)&&(!w.risky||w.word==='EXECUTE')&&w.left>0&&!w.working},
+  get permitted(){return w.current&&w.ready&&!w.hidden&&w.sel.length&&w.sel.length===w.chosen.length&&!!w.approval&&w.localOK&&ux.data.options.enabled&&(w.risky||w.consent)&&(!w.has('backup')||w.restore)&&(!w.hasLogs||w.retention)&&(!w.tagged||w.rebuild)&&(!w.risky||w.word==='EXECUTE')&&w.left>0&&!w.working},
   get done(){return w.task?.steps.filter(x=>x.status==='Done')||[]},
   get progress(){return w.task?Math.round(w.done.length*100/w.task.steps.length):0},
   get delta(){const t=w.task;return t?.before!=null&&(t.after??t.current)!=null?(t.after??t.current)-t.before:null},
   get time(){if(w.step===1&&!w.loading&&w.elapsed<1)return Math.max(1,Math.round(w.elapsed*1000))+' ms';const t=w.task;return w.clock(w.step<4?(w.loading?(w.now-w.began)/1000:w.elapsed):(t?.finished||w.now/1000)-(t?.created||w.now/1000))},
   get title(){return ['','Checking cleanup options',w.adv?'Choose items to remove':'What can be safely removed?','Review cleanup plan','Cleaning up',w.task?.state==='done'?'Cleanup complete':ux.states[w.task?.state]][w.step]},
-  get subtitle(){return ['','Checking files, services and Docker images.',w.adv?'Select items manually or set a recovery target.':'Choose individual items or all verified files.','Check permanent actions and files going to quarantine.','You can close the window. The task continues in the background.',w.task?.goal&&w.delta!=null?(w.delta>=w.task.goal?'Recovery target reached.':'Remaining to target '+bytes(w.task.goal-w.delta)+'.'):'Based on measured free space.'][w.step]},
+  get subtitle(){return ['','Checking files, services and Docker images.',w.adv?'Select the items you want to remove.':'Choose individual items or all verified files.','Review each permanent action before confirming.','You can close the window. The task continues in the background.',w.task?.goal&&w.delta!=null?(w.delta>=w.task.goal?'Recovery target reached.':'Remaining to target '+bytes(w.task.goal-w.delta)+'.'):'Based on measured free space.'][w.step]},
   sum,has:k=>w.chosen.some(r=>r.group===k),
   clock(n){n=Math.max(0,Math.floor(n));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')},
   measure(n){return n==null?'—':(n<0?'−':n>0?'+':'')+bytes(Math.abs(n))},
-  reset(){w.local='';w.localIds=[];w.profiles=false;w.word='';w.restore=w.retention=w.rebuild=w.consent=false;w.approval='';w.until=0;w.error='';w.showAll=false},
+  reset(){w.local='';w.localIds=[];w.word='';w.restore=w.retention=w.rebuild=w.consent=false;w.approval='';w.until=0;w.error='';w.showAll=false},
   move(step){w.step=step;go('wizard');if(step===3)setTimeout(()=>document.querySelector('#diskpeek02')?.shadowRoot?.querySelector<HTMLElement>('.stage10-3 footer button')?.focus({preventScroll:true}),10)},
   async analyze(interactive=false,adv=false,focus='',force=false){
    if(w.working)return
    if(!w.current||ux.running){if(interactive){if(ux.running)w.resume();else modal.value='scan'}return}
-   if(interactive&&!force&&w.ready&&(!adv||w.extended)){w.choose(adv,focus);return}
+   if(interactive&&!force&&w.ready&&w.extended){w.choose(adv,focus);return}
    if(w.ready)w.draft=w.chosen.slice()
-   const full=true
    const token=++ticket,id=job.value.id
    w.reset();w.checked=0;w.limit=100;w.whyLimit=60;w.series=[];w.excluded=[];w.adv=true;w.phase=0;w.rows=[];w.ready=false;w.notes=[];w.summary={};w.reasons={};w.stats={};w.skipped=0;w.loading=true;w.began=Date.now()
    if(interactive)w.move(1)
@@ -184,7 +177,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     for(const operation of ['wiz_files','wiz_images']){
      let cursor=0
      for(;;){
-      const result=await api('operations',{operation,job:id,...w.policy,paged:'1',cursor,extended:full?'YES':''})
+      const result=await api('operations',{operation,job:id,...w.policy,paged:'1',cursor,extended:'YES'})
       if(dead||token!==ticket)return
       const page=result.page
       for(const [k,n] of Object.entries(result.reasons))w.reasons[k]=(w.reasons[k]||0)+Number(n)
@@ -205,7 +198,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     if(!w.draft.length&&w.sel.length)w.notice='Session selection restored. Check the plan before execution.'
     const lost=w.draft.filter(r=>!keys.has(r.token))
     if(lost.length)w.notice='Items excluded after checks ('+lost.length+'). '+lost.slice(0,3).map(r=>r.path).join(', ')
-    w.draft=[];w.extended=full;w.ready=true
+    w.draft=[];w.extended=true;w.ready=true
     if(w.step===2&&!w.nonEmpty.some(g=>g.id===w.focus))w.focus=w.nonEmpty[0]?.id||'apt'
     w.snapshot=w.rows.slice();w.snapshotTime=Date.now()/1000
     if(interactive&&tab.value==='wizard'&&w.step===1)w.choose(adv,focus)
@@ -214,15 +207,6 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
   },
   cancel(){ticket++;w.loading=false;go('home')},
   toggle(g){w.focus=g.id;const set=new Set(g.rows.map(x=>x.token));w.sel=w.sel.filter(k=>!set.has(k));if(!g.picked.length)w.sel.push(...g.rows.filter(r=>!r.manual).slice(0,500-w.sel.length).map(r=>r.token))},
-  suggest(){
-   if(w.goalBytes<=0||!Number.isFinite(w.goalBytes))return
-   const proposed=[];let total=0
-   for(const g of w.groups)for(const r of g.rows.slice().sort((a,b)=>b.estimate-a.estimate)){
-    if(r.manual||proposed.length>=500||!r.estimate||total>=w.goalBytes||(!g.safe&&!['docker','logs'].includes(g.id)))continue
-    proposed.push(r.token);total+=r.estimate;w.focus=g.id
-   }
-   w.sel=proposed;w.notice='Suggestion replaced selection. Planned actions: '+proposed.length+'.'
-  },
   async check(){
    if(!w.ready||!w.current||w.working||w.hidden||!w.sel.length||w.chosen.length!==w.sel.length||w.sel.length>500)return
    w.working=true;w.reset();w.notice=''
@@ -247,14 +231,22 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
    if(!w.permitted||w.working)return
    w.working=true;w.error=''
    try{
-    const r=await api('operations',{operation:'wiz_run',local:w.manual.length&&w.localOK?'CONFIRMED':'',localIds:JSON.stringify(w.localIds.slice().sort()),profiles:w.profiles?'YES':'',job:job.value.id,approval:w.approval,goal:w.adv?Math.max(0,w.goalBytes):0,consent:'YES',confirm:w.risky?w.word:'EXECUTE',restore:w.restore?'YES':'',retention:w.retention?'YES':'',rebuild:w.rebuild||w.manual.length&&!w.tagged&&w.localOK?'YES':''})
+    const r=await api('operations',{operation:'wiz_run',local:w.manual.length&&w.localOK?'CONFIRMED':'',localIds:JSON.stringify(w.localIds.slice().sort()),job:job.value.id,approval:w.approval,goal:w.adv?Math.max(0,w.goalBytes):0,consent:'YES',confirm:w.risky?w.word:'EXECUTE',restore:w.restore?'YES':'',retention:w.retention?'YES':'',rebuild:w.rebuild||w.manual.length&&!w.tagged&&w.localOK?'YES':''})
     try{sessionStorage.removeItem(draftKey())}catch{};ux.data.task=r.task;w.runId=r.task.id;w.ready=false;w.rows=[];w.sel=[];w.draft=[];w.snapshot=[];w.goal=0;w.reset();w.move(4);ux.send()
-   }catch(e){w.error=e.message;ux.send()}finally{w.working=false}
+   }catch(e){
+    const approval=w.approval
+    w.approval='';w.error=e.message
+    try{
+     const state=await api('operations',{operation:'status'})
+     if(state.task?.approval===approval&&approval){ux.data=state;w.runId=state.task.id;w.resume();ux.send()}
+     else w.error+=' Check operation history before preparing another plan.'
+    }catch{w.error+=' Status unavailable. Check history before attempting another action.'}
+   }finally{w.working=false}
   },
   resume(){if(!w.task){go('progress');return}w.adv=true;w.runId=w.task.id;w.move(ux.running?4:5)},
   report(){
    const t=w.task
-   const text=['DiskPeek 0.20.0 · '+t.id,'Result: '+ux.states[t.state],'Free before: '+bytes(t.before),'Free after: '+bytes(t.after),'Change: '+w.measure(w.delta),'Estimated recovery: '+bytes(w.sum(t.steps)),...t.steps.map((r,i)=>'Object '+(i+1)+' · '+r.label+' · '+r.action+' · '+r.status+' · size '+bytes(r.size)+' · estimate '+(r.otherDisk||r.service||r.image&&r.unique==null?'unknown':bytes(r.estimate)))].join('\n')
+   const text=['DiskPeek '+__DP_VERSION__+' · '+t.id,'Result: '+ux.states[t.state],'Free before: '+bytes(t.before),'Free after: '+bytes(t.after),'Change: '+w.measure(w.delta),'Estimated recovery: '+bytes(w.sum(t.steps)),...t.steps.map((r,i)=>'Object '+(i+1)+' · '+r.label+' · '+r.action+' · '+r.status+' · size '+bytes(r.size)+' · estimate '+(r.otherDisk||r.service||r.image&&r.unique==null?'unknown':bytes(r.estimate)))].join('\n')
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download='DiskPeek-'+t.id.slice(0,8)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
   }
  })

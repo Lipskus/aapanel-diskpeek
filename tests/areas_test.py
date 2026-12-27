@@ -9,7 +9,7 @@ with sync_playwright() as pw:
  def click(t):page.get_by_text(t,exact=True).first.click()
  page.goto('http://127.0.0.1:%s'%srv.server_port)
  click('Review cleanup options')
- page.get_by_text('No standard cleanup items found.',exact=True).wait_for()
+ page.get_by_text('No standard cleanup items found.',exact=False).wait_for()
  assert not page.get_by_text('Show results',exact=True).count()
  page.close()
  protected=[add(x) for x in ['var/cache/apt/archives/test.deb','boot/vmlinuz-5.0','var/log/journal/abc/system@abc.journal','tmp/stuff','www/server/php/82/src/foo.o','www/server/nginx/objs/a.o','var/lib/docker/buildkit/a','www/wwwroot/alice-secret.test/wp-content/cache/wp-rocket/foo.html','var/lib/mysql/mysql-bin.000001','www/backup/site/copy1.zip','www/backup/site/copy2.zip','www/Recycle_bin/foo']]

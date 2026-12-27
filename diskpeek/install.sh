@@ -1,6 +1,6 @@
 #!/bin/bash
 case "$1" in
-  install|update) echo "DiskPeek 0.20.0 installed" ;;
+  install|update) echo "DiskPeek installed" ;;
   uninstall)
     updater=/etc/cron.d/diskpeek_updates
     if [ -f "$updater" ] && [ ! -L "$updater" ] && [ "$(head -n 1 "$updater")" = '# DiskPeek updates v1' ]; then

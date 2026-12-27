@@ -36,7 +36,7 @@ with sync_playwright() as pw:
  page.goto('http://127.0.0.1:%s'%srv.server_port)
  def click(t):page.get_by_text(t,exact=True).first.click()
  click('Review cleanup options')
- page.get_by_text('Select standard items').wait_for();click('Export')
+ page.get_by_text('Add standard items').wait_for();click('Export')
  with page.expect_download() as dl:click('Analysis · anonymous JSON')
  page.keyboard.press('Escape')
  data=json.loads(Path(dl.value.path()).read_text())
@@ -61,6 +61,8 @@ op('wiz_run',approval=a,confirm='EXECUTE',restore='YES',consent='YES')
 assert wait()['state']=='review' and older.exists()
 print('Damaged replacement blocked')
 state=tmp/'state'
+from diskpeek_runtime import common
+with common.lock(str(state/'execution.lock')):pass
 x=json.loads((state/'execution.json').read_text());x.update(state='running',created=time.time()-60)
 (state/'execution.json').write_text(json.dumps(x));assert op('status')['task']['state']=='interrupted'
 (state/(j+'.db')).write_bytes(b'bad database')

@@ -48,7 +48,14 @@ export function extras(api,job,boot,rev,go){
      if(!boot.value.roots.some(x=>x.path===u.o.root))u.o.root=boot.value.roots[0]?.path
     }
     u.msg=({options:'Settings saved. Plans must be checked again.',restore:'File restored.',purge:'File permanently deleted.',stop:'Stop requested.'})[op]||''
-   }catch(e){if(op==='options')u.discard();u.msg=e.message||'Cannot confirm status. Refresh before another action.';u.dialog='';u.word=''}
+   }catch(e){if(op==='options'){
+      const msg=e.message||''
+      if(/warning|alarm|inode|free space|repeat|quiet hours|threshold/i.test(msg))u.section='Notifications'
+      else if(/time|schedule|scan type|day of week/i.test(msg))u.section='Schedules'
+      else if(/exclusion/i.test(msg))u.section='Exclusions'
+      else if(/tag|image/i.test(msg))u.section='Rules'
+      else u.section='General'
+    }u.msg=e.message||'Cannot confirm status. Refresh before another action.';u.dialog='';u.word=''}
    finally{u.busy=false;if(!dead&&u.running)timer=setTimeout(()=>u.send(),1500)}
   }
  })

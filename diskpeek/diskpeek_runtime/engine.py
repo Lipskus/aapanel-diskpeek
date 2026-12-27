@@ -16,7 +16,6 @@ health=ops.module('health')
 reports=ops.module('reports')
 DATA='/var/lib/diskpeek'
 M=1024**2
-BUDGET=250*M
 FLAGS=os.O_DIRECTORY|os.O_NOFOLLOW|os.O_RDONLY
 ROOTS=['/','/www','/www/wwwroot','/www/backup','/www/wwwlogs','/var/log','/var/cache','/var/lib/docker','/var/lib/containerd','/home']
 LOCAL={'ext2','ext3','ext4','btrfs','xfs','zfs','f2fs','vfat','exfat','bcachefs'}
@@ -103,7 +102,7 @@ def scan(j):
         CREATE INDEX lookup ON items(parent,name);
         CREATE INDEX children ON items(parent,dir,size);
         CREATE INDEX sizes ON items(dir,size);
-        CREATE TABLE fileareas(area TEXT,id INTEGER PRIMARY KEY);
+        CREATE TABLE fileareas(area TEXT,id INTEGER PRIMARY KEY,part TEXT);
         CREATE INDEX area_lookup ON fileareas(area);
         CREATE TABLE verified(id INTEGER PRIMARY KEY,identity TEXT);
         CREATE TABLE seen(k TEXT PRIMARY KEY) WITHOUT ROWID;''')
@@ -164,8 +163,9 @@ def scan(j):
                                 fid=db.execute('insert into items values(NULL,?,?,0,?,?,?,?,1,?)',(row,safe(e.name),b,s.st_size,s.st_uid,int(s.st_mtime),kind)).lastrowid
                                 if match:
                                     survey.add(match,fid,b,s)
-                                    db.execute('insert into fileareas values(?,?)',(match[0],fid))
-                                rule=wizard.kind(child) or ('hold' if ops.allowed(child) else '')
+                                    db.execute('insert into fileareas values(?,?,?)',(match[0],fid,match[1]))
+                                rule=wizard.kind(child)
+                                if rule in ('build','pyc'):rule=''
                                 if rule:
                                     tally=patterns.setdefault(rule,[0,0]);tally[0]+=1;tally[1]+=b
                                     db.execute('insert into verified values(?,?)',(fid,ops.json.dumps([ops.stamp(s),ops.parentstamp(fd)])))
@@ -201,7 +201,7 @@ def scan(j):
                 j['count']=db.execute('select count(*) from items where dir=0').fetchone()[0]
                 j['bytes']=sum(j['categories'].values())
         finally:os.close(fd)
-    if j['state']=='done':j['survey']=dict(survey.finish(),revision=14,areaIndex=True,patterns=patterns,customCount=len(custom))
+    if j['state']=='done':j['survey']=dict(survey.finish(),revision=14,areaIndex=True,partIndex=True,patterns=patterns,customCount=len(custom))
     j.update(elapsed=int(time.monotonic()-start),finished=int(time.time()),current='')
     c.write(meta,j)
     # Keep compact occupancy readings after the two file indexes rotate.
@@ -251,8 +251,16 @@ def browse(j,a,detail=False):
         params=[rid] if tree else []
         if query:
             if '/' in query:
-                db.create_function('matchpath',1,lambda i:int(query in fullpath(db,j,db.execute('select * from items where id=?',(i,)).fetchone()).casefold()))
-                where.append('matchpath(id)=1')
+                from functools import lru_cache
+                @lru_cache(maxsize=65536)
+                def prefix(parent):
+                    if not parent:return ''
+                    row=db.execute('select name,parent from items where id=?',(parent,)).fetchone()
+                    if not row:raise ValueError('Incomplete path index.')
+                    if not row['parent']:return j['root'].rstrip('/').casefold()+'/'
+                    return prefix(row['parent'])+row['name'].casefold()+'/'
+                db.create_function('matchpath',2,lambda parent,name:int(query in prefix(parent)+name.casefold()))
+                where.append('matchpath(parent,name)=1')
             else:
                 db.create_function('matches',1,lambda s:int(query in s.casefold()))
                 where.append('matches(name)=1')
@@ -264,6 +272,10 @@ def browse(j,a,detail=False):
         if a('area') and not tree:
             if not (j.get('survey') or {}).get('areaIndex') or a('area') not in areas.TITLES:raise ValueError('Rescan to see full area list.')
             where.append('id in (select id from fileareas where area=?)');params.append(a('area'))
+            if a('part'):
+                if not j['survey'].get('partIndex'):raise ValueError('Rescan to filter by subtype.')
+                where.append('id in (select id from fileareas where area=? and part=?)')
+                params.extend([a('area'),a('part')])
             if a('outside')=='1':where.append('id not in (select id from verified)')
         if a('kind'):where.append('kind=?');params.append(a('kind'))
         if a('minimum'):where.append('size>=?');params.append(int(a('minimum'))*M)
@@ -275,7 +287,7 @@ def browse(j,a,detail=False):
         sort=a('sort')
         if sort not in ('name','mtime','size','n','logical'):sort='size'
         order=' order by '+sort+(' asc' if a('asc')=='1' else ' desc')+',id limit 50 offset ?'
-        count=db.execute('select count(*)'+sql,params).fetchone()[0]
+        count,total=db.execute('select count(*),coalesce(sum(size),0)'+sql,params).fetchone() if a('area') else (db.execute('select count(*)'+sql,params).fetchone()[0],None)
         rows=[entry(r) for r in db.execute('select *'+sql+order,params+[max(0,int(a('page','0')))*50])]
         if tree and j['state']=='done' and j.get('disk',{}).get('device'):
             prev=None if emergency() else previous(j,jobs())
@@ -293,7 +305,7 @@ def browse(j,a,detail=False):
                                 orig=old.execute('select size from items where parent=? and name=? and dir=?',(par,rec['name'],rec['dir'])).fetchone()
                                 if orig: rec['delta']=rec['size']-orig[0]
                 except (OSError,ValueError,sqlite3.Error):pass
-        return dict(rows=rows,count=count,parent=entry(row))
+        return dict(rows=rows,count=count,total=total,parent=entry(row))
 
 def baseline():
     return (c.read(p('baseline.json')) or {}).get('id','')
@@ -319,6 +331,25 @@ def os_label():
                 if line.startswith('PRETTY_NAME='): return line.split('=',1)[1].strip().strip('"')
     except OSError: pass
     return platform.system()
+
+def forecast(history,mode):
+    good=usable(history)
+    keep={baseline()}
+    if good:
+        keep.add(good['id'])
+        prior=previous(good,history) if mode=='quick' else None
+        if prior:keep.add(prior['id'])
+    elif history:keep.add(history[0]['id'])
+    files={x[:-3]:os.stat(p(x)).st_size for x in os.listdir(DATA) if x.endswith('.db')}
+    drop={j['id'] for j in history}-keep
+    used=sum(v for k,v in files.items() if k not in drop)
+    free=shutil.disk_usage(DATA).free
+    budget=ops.cfg(runtime())['budget']*M
+    space=min(budget-used,free-32*M)
+    if free<128*M:space=min(space,8*M)
+    return dict(free=free,available=max(0,space),retained=len(set(files)-drop),budget=budget,
+                estimate=files.get(good['id'],0) if good and mode=='full' else 0,
+                blocked=free<(128 if mode=='full' else 48)*M or space<M)
 
 def handle(method,args):
     def a(key,default=''):
@@ -354,7 +385,7 @@ def handle(method,args):
                     try:entry['areas']=areas.local_details(runtime(),entry)
                     except (ValueError,sqlite3.Error,TypeError,KeyError,IndexError):
                         entry.update(state='failed',reason='Index unavailable. Run diagnostics in Settings.')
-            return dict(language=ops.module('locale_panel').language(),baseline=baseline(),emergency=emergency(),host=platform.node(),os=os_label(),measurements=c.read(p('measurements.json')) or [],roots=roots(),job=latest,usable=(usable(alljobs) or {}).get("id"),history=alljobs,
+            return dict(standard=wizard.SAFE,limits={m:forecast(alljobs,m) for m in ('full','quick')},language=ops.module('locale_panel').language(),baseline=baseline(),emergency=emergency(),host=platform.node(),os=os_label(),measurements=c.read(p('measurements.json')) or [],roots=roots(),job=latest,usable=(usable(alljobs) or {}).get("id"),history=alljobs,
                 services=[name for name,path in [('aaPanel','/www/server/panel'),('Docker','/var/run/docker.sock'),('Nginx','/www/server/nginx'),('PHP','/www/server/php'),('MariaDB / MySQL','/www/server/mysql'),('Redis','/www/server/redis')] if os.path.exists(path)])
         if method=='operations':
             if a('operation') in ('index_check','index_repair'):
@@ -389,6 +420,10 @@ def handle(method,args):
             mode='quick' if a('mode')=='quick' else 'full'
             if emergency() and mode=='full':raise ValueError('Emergency mode. Choose quick scan or free index disk space.')
             if shutil.disk_usage(DATA).free<48*M:raise ValueError('Insufficient index space. Previous results retained.')
+            plan=forecast(alljobs,mode)
+            if plan['blocked']:raise ValueError('Index budget exhausted. Increase the budget in Settings.')
+            if plan['estimate']>plan['available'] and a('acceptPartial')!='YES':
+                raise ValueError('Previous index exceeds available budget. Increase it in Settings or confirm a partial scan.')
             pinned=baseline()
             good=usable(alljobs)
             keep={pinned}

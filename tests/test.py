@@ -6,6 +6,8 @@ from playwright.sync_api import sync_playwright
 tmp=Path(tempfile.mkdtemp(dir=os.getcwd()))
 zipfile.ZipFile(os.path.join(os.getenv('DISKPEEK_OUT','../dist'),'diskpeek.zip')).extractall(tmp)
 base=tmp/'diskpeek'
+(tmp/'state').mkdir(mode=0o700,exist_ok=True)
+(tmp/'state/update-mode.json').write_text('{"mode":"manual"}')
 sys.path.insert(0,str(base))
 file=base/'diskpeek_runtime/engine.py'
 f=tmp/'sample';f.mkdir()

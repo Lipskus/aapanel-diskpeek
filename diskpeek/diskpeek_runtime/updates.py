@@ -181,7 +181,17 @@ def deploy(e, target, url, digest, auto):
 
 def status(e):
     result = e.c.read(e.p('updates.json')) or {}
-    result.update(enabled=enabled(), current=installed())
+    preference=e.c.read(e.p('update-mode.json')) or {}
+    mode='auto' if enabled() else preference.get('mode','notify')
+    result.update(enabled=mode=='auto', mode=mode, current=installed())
+    backups=[]
+    for folder in ROOT.parent.glob('.diskpeek-backup-*'):
+        try:
+            if folder.is_symlink() or not folder.is_dir() or folder.stat().st_uid!=os.geteuid():continue
+            entries=[Path(base)/name for base,_,names in os.walk(folder) for name in names]
+            backups.append(dict(path=str(folder),size=sum(p.lstat().st_blocks*512 for p in entries),ts=folder.stat().st_mtime))
+        except OSError:continue
+    result.update(backups=sorted(backups,key=lambda x:-x['ts']),backupBytes=sum(r['size'] for r in backups))
     result['available'] = bool(result.get('latest') and version(result['latest']) > version(result['current']))
     return result
 
@@ -189,9 +199,14 @@ def status(e):
 def handle(e, action, requested=''):
     if action == 'status':
         return status(e)
-    if action in ('enable', 'disable'):
+    if action == 'startup':
+        current=status(e)
+        if current['mode']!='notify' or time.time()-current.get('checked',0)<86400:return current
+        action='check'
+    if action in ('enable', 'disable','notify'):
         with e.c.lock(e.p('api.lock')):
             schedule(action == 'enable')
+            e.c.write(e.p('update-mode.json'),dict(mode='notify' if action=='notify' else 'manual'))
         return status(e)
     require(action in ('check', 'install', 'daily'), 'Unknown update action.')
     with e.c.lock(e.p('update.lock'), False):

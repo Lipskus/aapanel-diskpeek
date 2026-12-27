@@ -61,7 +61,7 @@ def wait():
 setup();j=scan()
 keys=json.dumps([x['token'] for x in op('wiz_files')['rows']+op('wiz_images')['rows']])
 rows=op('wiz_files')['rows']+op('wiz_images')['rows']
-print([x['group'] for x in rows]);assert sorted(x['group'] for x in rows)==sorted(['apt','web','temp','logs','backup','hold','docker'])
+print([x['group'] for x in rows]);assert sorted(x['group'] for x in rows)==sorted(['apt','web','temp','logs','backup','docker'])
 keys=json.dumps([x['token'] for x in rows])
 blocked('wiz_check',keys=keys,mode='safe')
 blocked('wiz_check',keys='["/etc/passwd"]',mode='advanced')
@@ -88,7 +88,7 @@ with sync_playwright() as pw:
   page.screenshot(path='artifacts/wiz%d.png'%i)
   assert page.locator('main').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
  page.goto('http://127.0.0.1:%s'%srv.server_port)
- click('Review cleanup options');page.get_by_text('Select standard items',exact=False).click();shot(2)
+ click('Review cleanup options');page.get_by_text('Add standard items',exact=False).click();shot(2)
  assert page.locator('.pick10 input:checked').count()==3
  click('Check plan');page.locator('.aside10 input[type=text]').fill('ENABLE')
  click('Enable writes and check plan')
@@ -97,9 +97,9 @@ with sync_playwright() as pw:
  assert not x.exists() and not (f/'tmp/apt.conf.abc123').exists() and (f/'tmp/user.tmp').exists()
  assert (f/'var/cache/nginx'/('b'*32)).exists() and not (f/'var/cache/nginx'/('a'*32)).exists()
  page.reload();click('View result');click('Back to selection');click('Retention and recovery target')
- page.locator('.goal10 input').fill('1');click('Replace selection by target')
- assert page.locator('[data-nav=plan]').inner_text().startswith('Cleanup · 1')
- for n in ('Archived logs','Old backups','Interrupted downloads'):page.get_by_label(n,exact=True).check()
+ page.locator('.goal10 input').fill('1');assert not page.get_by_text('Replace selection by target').count()
+ assert not page.locator('[data-nav=plan]').inner_text().startswith('Cleanup · 1')
+ for n in ('Archived logs','Old backups'):page.get_by_label(n,exact=True).check()
  shot(7)
  for width in [950,700,390]:
   page.set_viewport_size({'width':width,'height':880});shot(width)
@@ -109,9 +109,9 @@ with sync_playwright() as pw:
  assert page.locator('.execute10').is_disabled()
  for box in page.locator('.aside10 input[type=checkbox]').all():box.check()
  shot(8)
- click('Delete data and isolate files');page.get_by_text('Cleanup complete',exact=True).wait_for();shot(10)
+ click('Delete selected data');page.get_by_text('Cleanup complete',exact=True).wait_for();shot(10)
  assert not errors,errors
- assert len(op('status')['quarantine'])==1 and (tmp/'state/fake-image-removed').exists()
+ assert not op('status')['quarantine'] and not (tmp/'state/fake-image-removed').exists() and (f/'home/admin/test.part').exists()
  assert not (f/'var/log/nginx/access.log.2.gz').exists() and len(list((f/'www/backup/site').iterdir()))==3
  b.close()
 print('Both wizard flows OK')

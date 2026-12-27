@@ -221,6 +221,7 @@ def files(e,j,opts,reasons=None,policy=None,page=None,ids=None):
                 page['cursor']=x['id'];page['checked']+=1
             path=e.fullpath(db,j,x)
             k=kind(path) or ('hold' if e.ops.allowed(path) else '')
+            if k in ('hold','build','pyc'):continue
             baseline=json.loads(x['identity'])
             if page is not None and k=='backup':
                 matched=next(pattern for group,pattern,_ in RULES if group=='backup').fullmatch(path)
@@ -331,12 +332,12 @@ def handle(e,j,a,inventory=None):
         require(not missing,'Changed plan items no. '+', '.join(missing[:10])+'. Analyze again and check selection.')
         advanced=any(r['group'] not in SAFE for r in steps)
         steps.sort(key=lambda r:ORDER.index(r['group']))
-        doc=dict(id=uuid.uuid4().hex,job=j['id'],advanced=advanced,steps=steps,until=time.time()+900,options=digest(opts),policy=policy)
+        doc=dict(schema=21,id=uuid.uuid4().hex,job=j['id'],advanced=advanced,steps=steps,until=time.time()+900,options=digest(opts),policy=policy)
         ops.durable(e,path,doc)
         return dict(approval=doc['id'],ttl=900,cap=cap)
     require(op=='wiz_run','Unknown action.')
     d=e.c.read(path)
-    require(d and d['id']==a('approval') and d['job']==j['id'] and d['until']>time.time() and d['options']==digest(opts),'Plan expired. Check again.')
+    require(d and d.get('schema')==21 and d['id']==a('approval') and d['job']==j['id'] and d['until']>time.time() and d['options']==digest(opts),'Plan expired. Check again.')
     require(opts['enabled'] and a('confirm')=='EXECUTE' and a('consent')=='YES','Enable writes and confirm actions.')
     groups={r['group'] for r in d['steps']}
     require('docker' not in groups or a('rebuild')=='YES','Confirm image recovery.')
@@ -344,10 +345,10 @@ def handle(e,j,a,inventory=None):
     require(not manual or (d['advanced'] and a('local')=='CONFIRMED' and json.loads(a('localIds','[]'))==manual),'Confirm you can rebuild each image without a tag or digest.')
     require('backup' not in groups or a('restore')=='YES','Confirm a newer backup was tested.')
     require(not groups.intersection(LOGS) or a('retention')=='YES','Confirm log retention.')
-    require('rotate' not in groups or a('profiles')=='YES','Confirm forced rotation and profile rules.')
+    require(not groups.intersection({'hold','rotate','build','pyc'}),'Retired action. Analyze again.')
     for r in d['steps']:r.update(status='Pending')
     key=uuid.uuid4().hex
-    task=dict(id=key,job=j['id'],wizard=True,policy=d['policy'],advanced=d['advanced'],root=j['root'],disk=j['disk'],created=time.time(),state='queued',steps=d['steps'],until=d['until'],goal=max(0,min(int(a('goal','0')),10**16)))
+    task=dict(id=key,approval=d['id'],job=j['id'],wizard=True,policy=d['policy'],advanced=d['advanced'],root=j['root'],disk=j['disk'],created=time.time(),state='queued',steps=d['steps'],until=d['until'],goal=max(0,min(int(a('goal','0')),10**16)))
     ops.durable(e,path,{})
     ops.durable(e,e.p('execution.json'),task)
     ops.launch(e,'execute',key)
@@ -372,16 +373,14 @@ def worker(e,task):
             k=r['group']
             r.update(status='Running')
             ops.durable(e,dst,task)
-            if k in ('journal','rotate'):
+            require(k not in ('hold','rotate','build','pyc'),'Retired action.')
+            if k=='journal':
                 r['result']=ops.module('maintenance').perform(e,task,r,opts)
             elif k=='docker':
                 if r['estimate']:require(ops.module('services').same_disk(task['disk']['device']),'Docker disk changed.')
                 ops.image_check(r,opts,True)
                 ops.module('services').remove_image(r['key'])
                 r['result']='Image removed'
-            elif k=='hold':
-                ops.relocate(e,r,task['id'],opts)
-                r['result']='Moved to quarantine'
             else:
                 with (apt_lock(e) if k in ('apt','temp','aptcache') else contextlib.nullcontext()):
                     check_file(e,r,opts,process_state(e),installed() if k=='apt' else None,True)
@@ -401,4 +400,4 @@ def worker(e,task):
     except (OSError,ValueError):task.update(note='Final measurement unavailable.')
     task.update(finished=time.time())
     ops.durable(e,dst,task)
-    ops.audit(e,'Wizard · '+('zaawansowane' if task['advanced'] else 'bezpieczne'),task['state'],[r['path'] for r in steps],[r.get('result',r['status']) for r in steps],task['job'])
+    ops.audit(e,'Wizard · '+('advanced' if task['advanced'] else 'standard'),task['state'],[r['path'] for r in steps],[r.get('result',r['status']) for r in steps],task['job'])

@@ -15,6 +15,28 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rebuild UI and compare all package entries
+        run: |
+          npm ci --no-audit --no-fund
+          python tests/verify_build.py
+      - name: Run isolated engine and Chromium checks
+        run: |
+          set -eu
+          python -m pip install -r requirements-test.txt
+          python -m playwright install --with-deps chromium
+          mkdir -p tests/artifacts tests/previous
+          git show HEAD^:dist/diskpeek.zip > tests/previous/diskpeek.zip
+          cd tests
+          for test in update16.py audit21.py areas_test.py about.py wizard_test.py recognition16.py stability18.py release1415.py; do
+            python "$test"
+          done
       - name: Validate version and archive
         run: |
           set -eu

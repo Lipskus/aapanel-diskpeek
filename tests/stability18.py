@@ -20,12 +20,22 @@ result=plugin.operations(types.SimpleNamespace(job=j,operation='wiz_check',keys=
 assert not result['ok'] and 'no. 1' in result['error'],result
 blocked('execute');blocked('wiz_simulate')
 op('options',options=json.dumps(dict(enabled=True,root=str(f))),confirm='ENABLE')
-r=next(x for x in op('wiz_files')['rows'] if x['group']=='hold')
-a=op('wiz_check',mode='advanced',keys=json.dumps([r['token']]))
-op('wiz_run',approval=a['approval'],consent='YES',confirm='EXECUTE')
-assert wait()['state']=='done'
-record=op('status')['quarantine'][0]
-x=Path(r['path']);assert not x.exists()
+assert not any(r['group']=='hold' for r in op('wiz_files')['rows'])
+# Import an existing record created by a previous version.
+x=f/'home/admin/test.part'
+q=Path(e.ops.private(e.runtime()))
+key='a'*32
+fd=os.open(str(x.parent),e.FLAGS)
+parent=e.ops.parentstamp(fd)
+os.close(fd)
+x.rename(q/key)
+st=(q/key).stat()
+record=dict(id=key,state='pending',identity=e.ops.stamp(st),path=str(x),size=st.st_size,parent=parent,ts=time.time(),run='legacy')
+e.c.write(str(q/(key+'.json')),record)
+assert op('status')['quarantine'][0]['inspection']=='Original: missing · Quarantine: matches'
+blocked('restore',key=key,confirm='RESTORE')
+record['state']='stored'
+e.c.write(str(q/(key+'.json')),record)
 x.write_text('other');blocked('restore',key=record['id'],confirm='RESTORE');x.unlink()
 op('restore',key=record['id'],confirm='RESTORE');assert x.exists()
 m=e.ops.module('maintenance')

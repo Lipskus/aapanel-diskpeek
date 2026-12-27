@@ -1,12 +1,12 @@
 {
   "dependencies": {
-    "@sparticuz/chromium": "^158.0.1",
     "esbuild": "^0.28.2",
     "lucide-vue-next": "^1.0.0",
-    "vue": "^3.5.48"
+    "vue": "^3.5.48",
+    "@vue/compiler-dom": "3.5.48"
   },
   "name": "aapanel-diskpeek",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "private": true,
   "scripts": {
     "build": "python3 package.py"

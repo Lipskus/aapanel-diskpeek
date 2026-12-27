@@ -45,7 +45,7 @@ with sync_playwright() as pw:
  click('Compare scans')
  page.get_by_text('Comparison summary').wait_for()
  page.screenshot(path='artifacts/compare09.png')
- click('Analyzer');page.locator('select[aria-label="Specialized view"]').select_option('sites');click('Analyze WordPress')
+ click('Analyzer');page.locator('.sub button').filter(has_text='Sites').first.click();click('Analyze WordPress')
  page.locator('.wp9 summary').first.click();page.get_by_text('private.png',exact=True).wait_for()
  page.screenshot(path='artifacts/sites09.png')
  click('History');click('Unpin');page.get_by_text('Unpin').wait_for(state='hidden')

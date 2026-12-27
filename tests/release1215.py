@@ -17,7 +17,7 @@ for n in (1,3,5,10):
 assert len(op('wiz_files',days='14')['rows'])==len(op('wiz_files')['rows'])+1
 blocked('wiz_files',keep='0');blocked('wiz_files',journalDays='-1')
 r=op('wiz_files');groups={x['group'] for x in r['rows']};print(groups,r['reasons'])
-assert groups=={'backup','aptcache','metadata','piphttp','dbarchive','pyc','build'}
+assert groups=={'backup','aptcache','metadata','piphttp','dbarchive'}
 assert r['summary']['eligibleFiles']+r['summary']['protectedFiles']==r['summary']['detected']
 assert 'Database software' in api('job_status')['categories']
 keys=json.dumps([x['token'] for x in r['rows']])
@@ -28,9 +28,9 @@ with sync_playwright() as pw:
  errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  def click(t):page.get_by_text(t,exact=True).first.click()
  page.goto('http://127.0.0.1:%s'%srv.server_port)
- click('Read only');page.locator('.dialog input').fill('ENABLE');click('Enable writes')
- click('Writes enabled');page.locator('.dialog input').fill('DISABLE');click('Disable writes')
- page.locator('.write12').filter(has_text='Read only').wait_for()
+ click('Cleanup disabled');page.locator('.dialog input').fill('ENABLE');click('Enable writes')
+ click('Cleanup enabled');page.locator('.dialog input').fill('DISABLE');click('Disable writes')
+ page.locator('.write12').filter(has_text='Cleanup disabled').wait_for()
  click('Review cleanup options')
  click('Retention and recovery target')
  page.get_by_label('Keep per series').select_option('5')
@@ -45,8 +45,8 @@ a=op('wiz_check',mode='advanced',keys=keys)['approval']
 blocked('wiz_run',approval=a,consent='YES',confirm='EXECUTE',restore='YES')
 op('wiz_run',approval=a,consent='YES',confirm='EXECUTE',restore='YES',retention='YES')
 t=wait();assert t['state']=='done',t.get('note')
-assert all(x.exists() for x in safe+backups[-3:]+[recent])
-assert all(not x.exists() for x in new+backups[:-3])
+assert all(x.exists() for x in safe+new[-2:]+backups[-3:]+[recent])
+assert all(not x.exists() for x in new[:-2]+backups[:-3])
 print('All file rules, retention, read-only toggle OK')
 # Simulate system tools only, never touch host profiles or journal.
 p=file.with_name('maintenance.py');p.write_text(p.read_text().replace('t.st_uid==0','t.st_uid==os.geteuid()').replace("os.stat('/').st_dev","os.stat(STORE).st_dev"))
@@ -60,14 +60,14 @@ cfg={'exclude':[]}
 prof=add('profiles/nginx',b'/var/log/nginx/*.log {\n}\n')
 add('journal/'+mid+'/system@foo.journal')
 task={'root':'/'};calls=[];m.command=calls.append
-rows=m.inspect(e,task,cfg,30)[0];assert len(rows)==2
-assert len(m.inspect(e,task,{'exclude':['/home/admin']},30)[0])==2
+rows=m.inspect(e,task,cfg,30)[0];assert len(rows)==1
+assert len(m.inspect(e,task,{'exclude':['/home/admin']},30)[0])==1
 assert not m.inspect(e,task,{'exclude':['/var/log']},30)[0]
 for row in rows:m.perform(e,task,row,cfg)
-assert len(calls)==3 and calls[0][-1]=='--vacuum-time=30d' and '--debug' in calls[1]
+assert len(calls)==1 and calls[0][-1]=='--vacuum-time=30d'
 prof.write_text('changed')
-try:m.perform(e,task,rows[1],cfg);raise AssertionError()
+try:m.perform(e,task,{'group':'rotate','key':'nginx'},cfg);raise AssertionError()
 except ValueError:pass
-assert len(calls)==3
+assert len(calls)==1
 print('Service command simulation and changed profile rejection OK')
 srv.shutdown();shutil.rmtree(tmp)

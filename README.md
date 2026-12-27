@@ -1,98 +1,71 @@
 <p align="center"><img src="diskpeek/icon.png" width="72" alt="DiskPeek"></p>
 <h1 align="center">DiskPeek for aaPanel</h1>
-<p align="center">Find what fills your server, inspect individual files and Docker images, and review every cleanup action before it runs.</p>
+<p align="center">Find what fills a Linux server, inspect files and Docker images, and approve a cleanup plan before anything is removed.</p>
 <p align="center">
-  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip">Download the latest stable DiskPeek</a></strong> ·
-  <a href="#install-or-update">Installation</a> ·
-  <a href="#screenshots">Screenshots</a> ·
-  <a href="https://buycoffee.to/lipskus">☕ Buy me a coffee</a>
+  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip">Latest stable ZIP</a></strong> ·
+  <a href="dist/diskpeek.zip">ZIP from this branch</a> ·
+  <a href="docs/guide.md">User guide</a> ·
+  <a href="docs/recovery.md">Recovery</a> ·
+  <a href="https://buycoffee.to/lipskus">Buy me a coffee</a>
 </p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" width="100%" alt="DiskPeek overview showing potential savings, current disk usage and changes since the previous scan">
+  <img src="docs/images/overview-light.png" width="100%" alt="DiskPeek showing potential savings, current disk usage and change over seven days">
 </picture>
 
-<p align="center"><sub>Demo server · <a href="docs/images/overview-light.png">Light theme</a> · <a href="docs/images/overview-dark.png">Dark theme</a></sub></p>
-
-## Compatibility
-
-**Tested with aaPanel 8.0.x** on Ubuntu 24.04 LTS. The reported panel version was 8.0.9. Live use was confirmed for DiskPeek 0.22. The 0.27 checks use isolated Linux fixtures and Chromium. Other 8.0.x builds have not been individually verified.
+<p align="center"><sub>DiskPeek 0.29.0 · Demo data · <a href="docs/gallery.md">14 screenshots in both themes</a></sub></p>
 
 ## Install or update
 
-1. Download [diskpeek.zip](https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip) and keep it zipped. The GitHub source archive has a different layout.
-2. Upload the ZIP in aaPanel’s third-party plugin installer. The package includes the compiled UI and uses the panel’s Python runtime.
-3. Open DiskPeek and run a full scan. Review the largest areas in **Analyzer**, then open **Cleanup** to inspect individual candidates.
+1. Download **diskpeek.zip**. Use the stable link for production or open the [branch ZIP](dist/diskpeek.zip) and choose **Download raw file** to test this build. The GitHub source archive has a different layout.
+2. Sign in as the main aaPanel administrator. Open **App Store → Third-party Plug-ins** and upload the unopened ZIP using the local import option. The package includes the compiled interface and uses aaPanel’s Python runtime.
+3. Open DiskPeek, select a scan scope and run a full scan. Choose `/` to include Docker analysis when available. Start with **Cleanup disabled**.
+4. Open **Analyzer** to inspect a large file or **Cleanup** to choose candidates. Check the plan before enabling writes. Permanent deletion cannot be undone.
 
-**Before you confirm** — Check which actions are permanent. Quarantine is available for existing records only. Review their status before restoring or permanently deleting any file. For Docker images, verify that you can pull or rebuild the image before deleting it.
+**Upgrading an existing installation?** Keep a copy of the previous ZIP and a protected backup of the plugin state. Check the version after reopening. If the panel offers only uninstall, stop and read the [recovery guide](docs/recovery.md) before proceeding.
 
-Upgrading from 0.18? A full scan refreshes category labels. Older history may retain previous labels. Uninstalling keeps settings, history and quarantine in `/var/lib/diskpeek`.
+## What you can do
+
+| Task | Where to go |
+| --- | --- |
+| Identify a growing directory or a large file | Analyzer → Directories or Files |
+| Investigate an untagged image | Analyzer → Docker → image details |
+| Inspect eligible files without deleting anything | Cleanup → select items → Check plan |
+| Compare disk usage over time | History → Comparison |
+| Schedule scans and protect paths | Settings → Schedules or Exclusions |
+| Control updates and retention of plugin backups | Click the version number beside the logo |
 
 ## Screenshots
 
-These screenshots show DiskPeek 0.21.0 running with synthetic data. Select an image to open it at full size.
-
-| Where did the space go? | What can I remove? |
+| Inspect disk usage | Review cleanup candidates |
 | --- | --- |
-| [![Disk map by category](docs/images/disk-map.png)](docs/images/disk-map.png) | [![Cleanup candidates and safety checks](docs/images/cleanup.png)](docs/images/cleanup.png) |
-| The **disk map** shows how much space each category occupies. | **Cleanup** lists individual candidates and explains the checks they passed. |
-| [![Docker image protected by a linked container](docs/images/docker-image.png)](docs/images/docker-image.png) | [![Review of four permanent operations before confirmation](docs/images/review-plan.png)](docs/images/review-plan.png) |
-| **Docker image details** show why a linked container blocks removal. | **Plan review** lists permanent actions and estimates the space you can recover. |
+| [![Disk map](docs/images/disk-map-dark.png)](docs/images/disk-map-dark.png) | [![Cleanup selection](docs/images/cleanup-light.png)](docs/images/cleanup-light.png) |
+| [![Docker size and estimated recovery](docs/images/docker-image-dark.png)](docs/images/docker-image-dark.png) | [![Plan before confirmation](docs/images/review-plan-light.png)](docs/images/review-plan-light.png) |
 
-## Updates
+[Open the full gallery](docs/gallery.md) · [Read the 0.29 changes](docs/releases/0.29.0.md)
 
-Click the version next to the logo or open **Settings → Updates · About DiskPeek**. Choose **Check for updates** to check immediately. Reopen the plugin after installation.
+## Compatibility
 
-| Mode | Behavior |
-| --- | --- |
-| Manual | No startup network request to GitHub. Check and install on request. |
-| Ask on startup | Checks GitHub at most once a day when opened. Offers installation if a newer stable version is available. You can postpone the reminder for one day in this browser. |
-| Automatic updates | Runs daily at 04:17 server time as root via `/etc/cron.d/diskpeek_updates`. The timer is independent of scan schedules and cleanup permissions. |
+**Tested with aaPanel 8.0.x** on Ubuntu 24.04 LTS. The reported live environment used aaPanel 8.0.9 and DiskPeek 0.22. The 0.29 checks use Linux fixtures and Chromium. Other 8.0.x builds and live deployment of 0.29 still need verification.
 
-The default is **Ask on startup**. Existing automatic timers remain enabled. Selecting either other mode removes the automatic timer. A missed or busy scheduled run waits until the next day.
+DiskPeek follows the panel theme and language. The interface includes 17 local dictionaries, with right-to-left layout for Arabic and Persian. Unsupported locales fall back to English. Some detailed explanations, diagnostics and reports remain in English. Typed confirmation tokens stay unchanged.
 
-The updater requires outbound HTTPS to GitHub, a standard root-owned aaPanel installation and Linux atomic directory exchange. Scheduled updates also require a running cron service. DiskPeek compares the ZIP with the SHA-256 digest in the GitHub release metadata, validates the archive and checks Python startup before and after the swap. This relies on the security of the publishing GitHub account. A failed post-install check triggers rollback. Each successful update retains its predecessor in a private `.diskpeek-backup-*` directory beside the plugin. About lists backup paths and total usage. Automatic pruning is off by default. Enable **Keep two update backups** to prune older registered copies after successful updates. Unregistered, modified and unrecognized backups are preserved. The updater does not run installation scripts or replace scan data in `/var/lib/diskpeek`.
+## Before enabling writes
 
-![Update preferences](docs/images/about.png)
+- Cleanup is disabled on a fresh install. Enabling writes persists across sessions. Approval applies to a particular checked plan.
+- DiskPeek measures allocated blocks. Shared image layers, open files and concurrent writes can change the eventual gain.
+- Existing quarantine records can be reviewed. New cleanup actions are permanent. A plugin update backup protects code and cannot recover deleted files.
+- Automatic plugin updates have their own permission. **Manual** checks only on request. **Ask on startup** checks at most once a day. **Automatic updates** allows installation of newer stable GitHub releases as root every day at 04:17 server time through cron.
 
-[Preview the startup prompt with a simulated future version](docs/images/update-prompt.png) · [UX audit and validation limits](docs/releases/audit-0.27.md)
+See [operation and privacy details](docs/guide.md) and [update recovery](docs/recovery.md).
 
-### Update backups
+## Development and support
 
-The optional **Keep two update backups** setting is off by default. After a successful installation, the updater can remove older, unchanged copies it has registered. Legacy folders, unrecognized contents and changed copies remain available for manual review. This setting only applies to DiskPeek plugin backups.
+[Architecture and tests](docs/development.md) · [Report a bug](https://github.com/Lipskus/aapanel-diskpeek/issues) · [Release history](https://github.com/Lipskus/aapanel-diskpeek/releases)
 
-## Panel integration
+Report the plugin version, panel version, OS, scan scope and steps to reproduce. Review an anonymous report before sharing. Keep full local exports private.
 
-The UI follows the host panel's light or dark appearance. It watches the panel document and ignores browser preferences and earlier DiskPeek theme overrides. The scan status shows the scope alongside the result.
-
-The backend reads BTPanel/languages/language.pl and falls back to the default in [aaPanel language settings](https://github.com/aaPanel/aaPanel/blob/master/BTPanel/languages/settings.json) if the selection is missing. Reopen DiskPeek after changing languages. Unsupported selections use English.
-
-The navigation, dashboard and common actions have localized labels for English, German, French, Spanish, Portuguese, Vietnamese, Indonesian, Russian, Korean, Ukrainian, Italian, Turkish, Simplified Chinese, Traditional Chinese, Persian, Arabic and Lao. Arabic and Persian use right-to-left layout. Localization is partial. Detailed explanations, diagnostics, reports and confirmation words still use English. The plugin bundles local dictionaries and does not send text to a translation service.
-
-## Build and test
-
-Use Linux with Node.js, npm and Python 3. Run the following in a disposable development environment as an unprivileged user.
-
-```sh
-npm ci
-npm run build
-python3 tests/updates.py
-python3 -m pip install -r requirements-test.txt
-python3 -m playwright install chromium
-cd tests
-mkdir -p artifacts
-python3 audit21.py
-python3 about.py
-python3 locales.py
-python3 ui18.py
-python3 wizard_test.py
-```
-
-The build generates diskpeek/index.html and dist/diskpeek.zip. Tests use synthetic data and a local HTTP server. Set CHROMIUM to override the browser executable. The migration test update16.py expects DISKPEEK_PREVIOUS to point to a separate directory containing the previous diskpeek.zip.
-
-## Support DiskPeek
-
-If DiskPeek helped you track down a full disk or avoid deleting something important, you can [☕ **buy me a coffee**](https://buycoffee.to/lipskus). All features are available without a donation.
+DiskPeek is free to use. If it helped you recover space, you can [buy me a coffee](https://buycoffee.to/lipskus).
 
 [Sailman IT Studio](https://github.com/Lipskus) · [Mozilla Public License 2.0](LICENSE)

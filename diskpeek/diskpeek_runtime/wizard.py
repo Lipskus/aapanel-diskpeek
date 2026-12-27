@@ -2,9 +2,9 @@
 import os, stat, time, json, re, fcntl, contextlib, uuid, struct, hashlib
 from urllib.parse import unquote
 
-LABELS={'apt':'APT packages','web':'Expired web cache','temp':'Temporary files','docker':'Docker image','logs':'Archived logs','backup':'Old backups','hold':'Interrupted downloads'}
+LABELS={'apt':'APT packages','web':'Expired web cache','temp':'Temporary files','docker':'Docker image','logs':'Archived logs','backup':'Old backups'}
 LABELS.update(man='Man page cache',pip='pip packages',composer='Composer archives',npm='npm logs',panel='aaPanel logs',crash='systemd dumps')
-LABELS.update(aptcache='APT cache',piphttp='pip HTTP cache',metadata='Composer metadata',pyc='Stale Python cache',build='Build leftovers',dbarchive='Archived database logs',journal='systemd journals',rotate='Log rotation')
+LABELS.update(aptcache='APT cache',piphttp='pip HTTP cache',metadata='Composer metadata',dbarchive='Archived database logs',journal='systemd journals')
 LABELS['account']='User cache'
 SAFE=('apt','web','temp','man','aptcache','piphttp','metadata')
 LOGS=('logs','panel','npm','dbarchive','journal')
@@ -34,7 +34,7 @@ RULES=[
  ('backup',r'/www/backup/site/(?:[a-zA-Z0-9_.-]+/)?([a-zA-Z0-9][a-zA-Z0-9_.-]*?[_-])(?:20\d\d[-_]?\d\d[-_]?\d\d[_-]\d\d[-_]?\d\d[-_]?\d\d)(?:_[a-zA-Z0-9]+)?\.(tar\.gz|tgz|zip)',30)]
 RULES=[(k,re.compile(expr),age) for k,expr,age in RULES]
 def kind(path):
-    if path.startswith(('/var/cache/','/home/','/opt/','/usr/local/lib/python','/www/server/','/tmp/','/var/tmp/','/www/backup/site/','/var/log/','/www/wwwlogs/','/root/.','/var/lib/systemd/coredump/','/www/server/panel/logs/','/www/server/nginx/')):
+    if path.startswith(('/var/cache/','/home/','/www/server/','/tmp/','/var/tmp/','/www/backup/site/','/var/log/','/www/wwwlogs/','/root/.','/var/lib/systemd/coredump/','/www/server/panel/logs/','/www/server/nginx/')):
         for k,r,_ in RULES:
             match=r.fullmatch(path)
             if match:
@@ -174,7 +174,7 @@ def check_file(e,r,opts,opened,pkgs,remove=False,state=None):
             else:os.unlink(name,dir_fd=fd)
     finally:os.close(fd)
 def disposition(why):
-    if why.startswith(('Different interpreter','No newer source verified','Current Python cache','File open')):return 'needed'
+    if why.startswith(('File open',)):return 'needed'
     if why.startswith(('Too recent','Too few newer','Protected path','Deferred','File type or extra','Linked container','Protected ID','Tag or image','Image has multiple')):return 'protected'
     return 'unknown'
 

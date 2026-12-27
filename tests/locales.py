@@ -9,7 +9,7 @@ for key,expected in [('pl','en'),('fr-FR','fra'),('zh_TW','cht'),('invalid','en'
 messages=json.loads(Path('../src/locales.json').read_text())
 assert CODES==messages.keys()
 import re
-for template in Path('../src').glob('*.html'):
+for template in [*Path('../src').glob('*.html'), *Path('../src').glob('*.ts')]:
  keys=set(re.findall(r"\btr\('([^']+)'\)",template.read_text()))
  assert keys<=messages['en'].keys(),(template,keys-messages['en'].keys())
 setup()
@@ -35,6 +35,8 @@ with sync_playwright() as pw:
   page.locator('[data-nav=areas]:enabled').wait_for()
   assert page.locator('[data-nav=home]').inner_text().strip()==d['Overview'],key
   assert 'hidden-demo' not in page.locator('.dp').inner_text()
+  assert 'root' in d['Allow DiskPeek to download and install stable GitHub releases as root every day without further confirmation?']
+  assert d['Request timed out'] in d['Request timed out. Refresh status before retrying.']
   assert 'EXECUTE' in d['Approve the entire plan. Type EXECUTE'] and 'ENABLE' in d['Type ENABLE']
   assert d['Estimated recovery'] in page.locator('.hero h2').inner_text()
   page.locator('[data-nav=plan]').click()

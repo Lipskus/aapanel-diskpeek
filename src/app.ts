@@ -1,3 +1,4 @@
+import {panelClient} from './panel-api'
 import {downloadFile} from './exports'
 import {locale,direction,setLanguage,tr} from './i18n'
 import {wizard} from './wizard'
@@ -10,63 +11,16 @@ import {panelWindow} from './window'
 import {createApp,ref,computed,onUnmounted,h} from 'vue'
 import {render} from './render'
 import css from './style.css'
-import {Package,FileClock,ListChecks,ClipboardCheck,Check,SlidersHorizontal,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck,Sun,Moon} from 'lucide-vue-next'
+import {Package,FileClock,ListChecks,ClipboardCheck,Check,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck} from 'lucide-vue-next'
 const root=Array.from(document.querySelectorAll<HTMLElement>('#diskpeek02')).reverse().find(x=>!x.shadowRoot)!
 const shell=panelWindow(root)
 const shadow=root.attachShadow({mode:'open'})
 const style=document.createElement('style');style.textContent=css;shadow.append(style)
 const el=document.createElement('div');shadow.append(el)
-const icons={Package,FileClock,ListChecks,ClipboardCheck,Check,SlidersHorizontal,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck,Sun,Moon}
-const win=window as any
+const icons={Package,FileClock,ListChecks,ClipboardCheck,Check,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck}
+const client=panelClient('diskpeek','X-DiskPeek',data=>setLanguage(data.language),tr)
+const api=client.api
 let disposed=false
-const controllers=new Set<AbortController>()
-const api=async(method:string,params:any={})=>{
- // Back off in the browser only after an explicit lock refusal on a read.
- // Never replay installs, approvals, cleanup, settings or unknown outcomes.
- const read=['bootstrap','browse','details','job_status','sites','compare','docker_stats'].includes(method)
-  ||method==='operations'&&['status','wiz_files','wiz_images','wiz_item'].includes(params.operation||'status')
-  ||method==='diagnostics'&&params.operation==='list'
- for(let i=0;;i++){
-  try{return await requestOnce(method,params)}
-  catch(e){
-   if(!read||e.code!=='busy'||i>=3||disposed)throw e
-   await new Promise(resolve=>setTimeout(resolve,100*(2**i)))
-  }
- }
-}
-const requestOnce=async(method:string,params:any)=>{
- if(disposed)throw Error('DiskPeek closed.')
- const url='/plugin?action=a&name=diskpeek&s='+method
- const headers={'X-DiskPeek':'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})}
- const ms=method==='updates'?5000:30000
- const control=new AbortController()
- controllers.add(control)
- let timer,request
- try{
-  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{
-   reject(Error('Request timed out. Refresh status before retrying.'))
-   control.abort();request?.abort?.()
-  },ms)})
-  const send=async()=>{
-   if(win.jQuery?.ajax){
-    request=win.jQuery.ajax({url,headers,type:'POST',data:params,timeout:ms,global:false})
-    return await request
-   }
-   const response=await fetch(url,{method:'POST',signal:control.signal,headers,body:new URLSearchParams(params)})
-   if(!response.ok)throw Error('aaPanel HTTP '+response.status+'. Refresh status before retrying.')
-   return await response.json()
-  }
-  let r:any=await Promise.race([send(),deadline])
-  if(typeof r==='string')r=JSON.parse(r)
-  if(r?.data?.ok!==undefined)r=r.data
-  if(!r?.ok)throw Object.assign(Error(tr(r?.error||r?.msg||'Check aaPanel session.')),{code:r?.code})
-  if(method==='bootstrap')setLanguage(r.data.language)
-  return r.data
- }catch(e){
-  if(e instanceof Error&&!(e instanceof SyntaxError)&&e.name!=='AbortError')throw e
-  throw Error('Connection interrupted. Refresh status before retrying an action.')
- }finally{clearTimeout(timer);controllers.delete(control)}
-}
 const app=createApp({render,setup(){
  const ext=ref(''),since=ref('');const boot=ref<any>({roots:[],history:[],services:[]}),job=ref<any>(null),tab=ref('home'),scope=ref('/'),modal=ref(''),err=ref(''),loading=ref(false),busy=ref(false),list=ref<any>({rows:[]}),detail=ref<any>(null),parent=ref(1),page=ref(0),sort=ref('size'),asc=ref(false),q=ref(''),minimum=ref(''),kind=ref(''),owner=ref(''),md=ref(''),copy=ref(''),stop=ref(false),wide=ref(false)
  const bytes=(n:number)=>{if(n==null)return '—';let i=Math.min(5,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString(locale.value,{maximumFractionDigits:2})+' '+['B','KiB','MiB','GiB','TiB','PiB'][i]}
@@ -140,7 +94,7 @@ const app=createApp({render,setup(){
   }catch(e){fail(e)}poll()},1500)
  }
  async function start(mode,subdir=0){
-  if(busy.value||active.value||ux.dirty&&tab.value==='settings'&&!window.confirm('Discard unsaved changes and start scan?'))return
+  if(busy.value||active.value||ux.dirty&&tab.value==='settings'&&!window.confirm(tr('Unsaved changes')+' · '+tr('Discard')+' + '+tr('New scan')+'?'))return
   if(ux.dirty&&tab.value==='settings')ux.discard()
   busy.value=true;err.value=''
   const lim=boot.value.limits?.[mode]
@@ -215,17 +169,17 @@ const app=createApp({render,setup(){
   retention(event){
    const enabled=event.target.checked
    event.target.checked=!!up.data.retention
-   if(enabled&&!window.confirm('Keep the two most recent registered backups and permanently remove older unchanged copies after successful updates?'))return
+   if(enabled&&!window.confirm(tr('Keep the two most recent registered backups and permanently remove older unchanged copies after successful updates?')))return
    up.run(enabled?'keep_two':'keep_all')
   },
   mode(key){
    if(up.data.mode===key)return
    if(key==='notify'){up.run('notify');return}
    const on=key==='auto'
-   if(!on||window.confirm('Allow DiskPeek to download and install stable GitHub releases as root every day without further confirmation?'))up.run(on?'enable':'disable')
+   if(!on||window.confirm(tr('Allow DiskPeek to download and install stable GitHub releases as root every day without further confirmation?')))up.run(on?'enable':'disable')
   },
   async install(){
-   if(window.confirm('Install DiskPeek '+up.data.latest+' from GitHub now? Reopen the plugin after installation.')){await up.run('install');if(up.data?.current!==__DP_VERSION__&&!up.error)up.settings()}
+   if(window.confirm(tr('Install update')+' · DiskPeek '+up.data.latest+' · GitHub? '+tr('Reopen DiskPeek after installation.'))){await up.run('install');if(up.data?.current!==__DP_VERSION__&&!up.error)up.settings()}
   }
  })
  watch(()=>tab.value==='settings'&&ux.section==='About DiskPeek',show=>{if(show)up.run('status')})
@@ -264,7 +218,7 @@ const app=createApp({render,setup(){
  const contextKey=(view)=>[job.value?.id,view,view==='compare'?hist.chosen.join(','):''].join(':')
 
  function go(t,skip=false){
-  if(tab.value==='settings'&&t!=='settings'&&ux.dirty&&!window.confirm('Settings have not been saved. Discard changes?'))return
+  if(tab.value==='settings'&&t!=='settings'&&ux.dirty&&!window.confirm(tr('Unsaved changes')+' · '+tr('Discard')+'?'))return
   if(tab.value==='settings'&&t!=='settings'&&ux.dirty)ux.discard()
   if(t==='wizard'&&tab.value!=='wizard')returnView.value=originNames[tab.value]?tab.value:''
   moreMenu.value=false;w.preview=null;if(t!=='wizard')w.pane=false
@@ -352,7 +306,7 @@ const app=createApp({render,setup(){
   if(index<0||e.shiftKey&&index===0||!e.shiftKey&&index===items.length-1){e.preventDefault();items[e.shiftKey?items.length-1:0].focus()}
  })
  init().then(()=>{if(boot.value.roots.length)up.startup()})
- onUnmounted(()=>{disposed=true;controllers.forEach(c=>c.abort());shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
+ onUnmounted(()=>{disposed=true;client.close();shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
  return {...shell,returnView,originNames,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,resetFilters,filter,files,folder,show,ordering,preview,download,clipboard}
 }})
 app.component('Ico',(props:any)=>h(icons[props.n],{size:props.s||16,strokeWidth:1.9}))

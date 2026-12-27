@@ -6,3 +6,7 @@ __pycache__/
 tests/tmp*/
 tests/artifacts/
 tests/previous/
+tests/from*/
+.venv/
+.pytest_cache/
+*.log

@@ -111,10 +111,11 @@ def analyze(e,services,j,db):
             add('panel',r,'Monitoring','Check aaPanel retention. Free SQLite pages do not automatically shrink the file.','Overview','Manual')
         elif n in ('nginx','php-fpm','httpd','php'):add('web',r,'Binary')
         else:add('data',r,'Redis data' if n.endswith(('.rdb','.aof')) else 'Configuration' if n.endswith(('.conf','.cnf')) else 'Binary' if n in ('redis-server','mysqld','mariadbd') else 'Data and logs')
+    incomplete_age=e.ops.cfg(e)['minAge']*86400
     for r in sample('backup',"""select * from items where dir=0 and (kind='Backups' or name like '%.tar.gz' or name like '%.zip' or name like '%.bak' or name like '%.sql.gz' or name like '%.part' or name like '%.crdownload')""",300):
         path=e.fullpath(db,j,r)
         if path.startswith(('/var/cache/apt/archives/','/root/.cache/composer/','/root/.cache/pip/')) or '/.cache/composer/files/' in path:continue
-        temporary=path.endswith(('.part','.crdownload')) and path.startswith(('/www/wwwroot/','/home/','/tmp/')) and r['mtime']<time.time()-e.ops.cfg(e)['minAge']*86400 and r['kind']!='Backups'
+        temporary=path.endswith(('.part','.crdownload')) and path.startswith(('/www/wwwroot/','/home/','/tmp/')) and r['mtime']<time.time()-incomplete_age and r['kind']!='Backups'
         if temporary:add('backup',r,'Incomplete download','Check ownership and transfer state. Inspect manually.','Overview','Manual')
         else:add('backup',r,'Backup or archive','Check availability and test restoration before removal.')
     for obj in groups['web']:

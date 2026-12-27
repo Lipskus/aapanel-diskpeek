@@ -56,8 +56,6 @@ def trusted(e,path):
             require(s.st_uid in (0,os.geteuid()) and not s.st_mode&0o022,'Directory writable by another account. Manual review required.')
         yield d
     finally:os.close(d)
-def allowed(path):
-    return path.startswith(TEMP) and path.lower().endswith(('.part','.crdownload')) and not re.search(r'/(?:backup[s]?|mysql|redis|docker|containerd|ssl|private|certs|config|keys|data|wp-admin|wp-includes)/|\.(?:conf|cfg|key|pem|db|sql|aof|rdb|env|ini|sqlite|gz|zip|tar|7z)\.',path,re.I)
 def move(src,old,dst,new):
     rename=getattr(ctypes.CDLL(None,use_errno=True),'renameat2',None)
     require(rename is not None,'Safe move unavailable.')

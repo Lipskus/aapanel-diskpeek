@@ -195,7 +195,6 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     if(aside&&aside.offsetWidth&&(!node.offsetWidth||aside.getBoundingClientRect().top>window.innerHeight-180))aside.scrollIntoView({block:'start'})},50)},
   choose(adv,focus=''){w.reset();w.showEmpty=false;w.reviewFilter=w.fileCounts.unknown?'unknown':w.fileCounts.protected?'protected':w.fileCounts.needed?'needed':'eligible';w.focus=focus||w.nonEmpty[0]?.id||'apt';w.limit=100;w.search='';w.mode='all';w.pane=!!focus;w.move(2);w.reveal()},
   openPlan(){if(ux.running)return w.resume();if(!w.current){modal.value='scan';return}w.analyze(true,true,w.planned[0]?.id||'')},
-  get summaryRows(){return w.snapshot},
   get dashboardTotal(){return sum(w.snapshot)},
   get dashboardSafe(){return sum(w.snapshot.filter(x=>w.isStandard(x.group)))},
   get cards(){return w.groups.map(g=>{const rows=w.snapshot.filter(x=>x.group===g.id);return {...g,rows,value:sum(rows)}}).filter(g=>g.rows.length).sort((a,b)=>b.value-a.value).slice(0,4)},
@@ -227,7 +226,6 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     return {match,reason,id,idx,icon,name,desc,a,b,note,rows,picked,value:sum(rows),safe:w.isStandard(id)}
   })},
   get shown(){return w.groups},
-  get popular(){return w.groups.filter(g=>g.rows.length).sort((a,b)=>b.value-a.value).slice(0,4)},
   get item(){return w.groups.find(g=>g.id===w.focus)||w.groups[0]},
   get chosen(){const set=new Set(w.sel);return w.rows.filter(r=>set.has(r.token))},
   get total(){return sum(w.rows)},get safe(){return sum(w.rows.filter(r=>w.isStandard(r.group)))},

@@ -2,7 +2,7 @@
 <h1 align="center">DiskPeek for aaPanel</h1>
 <p align="center">Find what fills your server, inspect individual files and Docker images, and review every cleanup action before it runs.</p>
 <p align="center">
-  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip">Download DiskPeek 0.22.0</a></strong> ·
+  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip">Download the latest stable DiskPeek</a></strong> ·
   <a href="#install-or-update">Installation</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="https://buycoffee.to/lipskus">☕ Buy me a coffee</a>
@@ -14,6 +14,10 @@
 </picture>
 
 <p align="center"><sub>Demo server · <a href="docs/images/overview-light.png">Light theme</a> · <a href="docs/images/overview-dark.png">Dark theme</a></sub></p>
+
+## Compatibility
+
+**Tested with aaPanel 8.0.x** on Ubuntu 24.04 LTS. The reported panel version was 8.0.9. Live use was confirmed for DiskPeek 0.22. The 0.25 checks use isolated Linux fixtures and Chromium. Other 8.0.x builds have not been individually verified.
 
 ## Install or update
 
@@ -48,11 +52,15 @@ Click the version next to the logo or open **Settings → Updates · About DiskP
 
 The default is **Ask on startup**. Existing automatic timers remain enabled. Selecting either other mode removes the automatic timer. A missed or busy scheduled run waits until the next day.
 
-The updater requires outbound HTTPS to GitHub, a standard root-owned aaPanel installation and Linux atomic directory exchange. Scheduled updates also require a running cron service. DiskPeek compares the ZIP with the SHA-256 digest in the GitHub release metadata, validates the archive and checks Python startup before and after the swap. This relies on the security of the publishing GitHub account. A failed post-install check triggers rollback. Each successful update retains its predecessor in a private `.diskpeek-backup-*` directory beside the plugin. About lists backup paths and total usage. These backups have no automatic expiration. The updater does not run installation scripts or replace scan data in `/var/lib/diskpeek`.
+The updater requires outbound HTTPS to GitHub, a standard root-owned aaPanel installation and Linux atomic directory exchange. Scheduled updates also require a running cron service. DiskPeek compares the ZIP with the SHA-256 digest in the GitHub release metadata, validates the archive and checks Python startup before and after the swap. This relies on the security of the publishing GitHub account. A failed post-install check triggers rollback. Each successful update retains its predecessor in a private `.diskpeek-backup-*` directory beside the plugin. About lists backup paths and total usage. Automatic pruning is off by default. Enable **Keep two update backups** to prune older registered copies after successful updates. Unregistered, modified and unrecognized backups are preserved. The updater does not run installation scripts or replace scan data in `/var/lib/diskpeek`.
 
 ![Update preferences](docs/images/about.png)
 
 [Preview the startup prompt with a simulated future version](docs/images/update-prompt.png) · [Audit follow-up and validation limits](docs/releases/audit-0.22.md)
+
+### Update backups
+
+The optional **Keep two update backups** setting is off by default. After a successful installation, the updater can remove older, unchanged copies it has registered. Legacy folders, unrecognized contents and changed copies remain available for manual review. This setting only applies to DiskPeek plugin backups.
 
 ## Panel integration
 

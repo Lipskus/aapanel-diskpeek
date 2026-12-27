@@ -8,6 +8,10 @@ for key,expected in [('pl','en'),('fr-FR','fra'),('zh_TW','cht'),('invalid','en'
  assert language(tmp)==expected
 messages=json.loads(Path('../src/locales.json').read_text())
 assert CODES==messages.keys()
+import re
+for template in Path('../src').glob('*.html'):
+ keys=set(re.findall(r"\btr\('([^']+)'\)",template.read_text()))
+ assert keys<=messages['en'].keys(),(template,keys-messages['en'].keys())
 setup()
 scan()
 with sync_playwright() as pw:

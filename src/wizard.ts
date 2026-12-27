@@ -27,10 +27,31 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
  const sum=rows=>rows.reduce((n,r)=>n+r.estimate,0)
  const w:any=reactive({
   paged:false,moreFiles:false,cursor:0,offset:0,cursors:[0],exporting:false,exportError:'',paging:false,
+  probe:{},
+  async checkFile(file){
+   if(!w.current||!w.ready||ux.running||w.working||w.paging||w.probe.busy||file.dir)return
+   const gen=ticket
+   w.probe={id:file.id,busy:true}
+   try{
+    const result=await api('operations',{operation:'wiz_item',item:file.id,job:job.value.id,...w.policy})
+    if(gen!==ticket||dead||file.id!==w.probe.id)return
+    if(result.row&&String(file.id)!==result.row.key)throw Error('Refresh the scan.')
+    w.probe={id:file.id,...result}
+   }catch(e){if(gen===ticket&&file.id===w.probe.id)w.probe={id:file.id,why:e.message}}
+  },
+  addChecked(file){
+   const row=w.probe.row
+   if(!row||w.probe.id!==file.id||w.row(file)||!w.ready||ux.running||w.working||w.paging||!w.current)return
+   if(w.sel.length>=500){window.alert('Limit of 500 items. Remove another item from the plan.');return}
+   w.rows.push(row);w.change(row);w.probe={}
+   w.snapshot=w.rows.slice()
+   w.summary.eligibleFiles+=row.estimate
+   w.summary.protectedFiles=Math.max(0,job.value.bytes-w.summary.eligibleFiles)
+  },
   async pageFiles(next){
    if(w.paging||w.working||w.loading||w.approval)return
    const gen=ticket
-   w.paging=true;w.error=''
+   w.probe={};w.paging=true;w.error=''
    try{
     const from=next?w.cursor:w.cursors[w.cursors.length-2]
     const result=await api('operations',{operation:'wiz_files',job:job.value.id,...w.policy,paged:'1',cursor:from,extended:'YES'})
@@ -114,7 +135,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
   policy:{days:90,backupDays:30,keep:3,journalDays:30},periods:[7,14,30,60,90,180,365],summary:{},
   areaId:'',reasons:{},stats:{},step:1,rows:[],sel:[],loading:false,working:false,error:'',notes:[],skipped:0,cap:null,phase:0,goal:0,focus:'apt',now:Date.now(),began:0,elapsed:0,approval:'',until:0,word:'',consent:false,restore:false,retention:false,rebuild:false,showAll:false,runId:'',target:0,ready:false,
   names:['Selection','Plan check','Result'],
-  showEmpty:false,reviewFilter:'unknown',series:[],marks:[],
+  showEmpty:false,reviewFilter:'unknown',series:[],
   get fileCounts(){
    const counters={eligible:w.rows.filter(r=>!r.service&&!r.image).length,needed:0,protected:0,unknown:0}
    for(const r of w.excluded)counters[r.status||'unknown']++
@@ -135,7 +156,6 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
   get inactive(){return w.shown.filter(g=>!g.rows.length&&!(g.id==='docker'&&w.catalog.length))},
   get categories(){return w.showEmpty?[...w.nonEmpty,...w.inactive]:w.nonEmpty},
   pane:false,preview:null,mode:'all',search:'',extended:false,notice:'',draft:[],snapshot:[],snapshotTime:0,
-  mark(r){w.marks=w.marks.some(x=>x.key===r.key)?w.marks.filter(x=>x.key!==r.key):[...w.marks,r]},
   get catalog(){const reasons=new Map((w.stats.blockedImages||[]).map(b=>[b.key,b.why]));return (w.stats.inventory||[]).map(x=>({...x,why:reasons.get(x.key)}))},
   get objects(){return w.focus==='docker'?w.catalog.filter(x=>w.mode==='all'||(w.mode==='blocked'?!!x.why:!x.why)).filter(x=>(x.path+x.key+(x.hint?.app||'')).toLowerCase().includes(w.search.toLowerCase())):[]},
   row(x){return x.fullId||x.image||x.refs!==undefined?w.rows.find(r=>r.image&&r.key===(x.fullId||x.key)):w.fileIndex.get(String(x.id))},
@@ -234,7 +254,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
    if(interactive&&!force&&w.ready&&w.extended){w.choose(adv,focus);return}
    if(w.ready)w.draft=w.chosen.slice()
    const token=++ticket,id=job.value.id
-   w.reset();w.paged=w.moreFiles=false;w.cursor=0;w.cursors=[0];w.exportError='';w.checked=0;w.limit=100;w.whyLimit=60;w.series=[];w.excluded=[];w.phase=0;w.rows=[];w.ready=false;w.notes=[];w.summary={};w.reasons={};w.stats={};w.skipped=0;w.loading=true;w.began=Date.now()
+   w.probe={};w.reset();w.paged=w.moreFiles=false;w.cursor=0;w.cursors=[0];w.exportError='';w.checked=0;w.limit=100;w.whyLimit=60;w.series=[];w.excluded=[];w.phase=0;w.rows=[];w.ready=false;w.notes=[];w.summary={};w.reasons={};w.stats={};w.skipped=0;w.loading=true;w.began=Date.now()
    if(interactive)w.move(1)
    try{
     for(const operation of ['wiz_files','wiz_images']){
@@ -323,7 +343,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
    downloadFile(t.id.slice(0,8),'txt',text)
   }
  })
- watch(()=>[job.value?.id,job.value?.state,boot.value.job?.id],()=>{ticket++;w.reset();w.ready=false;w.extended=false;w.loading=false;w.rows=[];w.snapshot=[];w.sel=[];w.draft=[];w.marks=[];w.notice='';w.goal=0;w.stats={};w.preview=null;w.pane=false;w.areaMode='all';if(w.current&&!ux.running)w.analyze()})
+ watch(()=>[job.value?.id,job.value?.state,boot.value.job?.id],()=>{ticket++;w.probe={};w.reset();w.ready=false;w.extended=false;w.loading=false;w.rows=[];w.snapshot=[];w.sel=[];w.draft=[];w.notice='';w.goal=0;w.stats={};w.preview=null;w.pane=false;w.areaMode='all';if(w.current&&!ux.running)w.analyze()})
  watch(tab,(t,last)=>{if(t==='home'&&!ux.running&&w.current&&(last==='settings'||!w.ready&&!w.loading))w.analyze();if(t!=='wizard'&&w.step===3)w.reset()})
  watch(()=>ux.task?.state,()=>{if(w.task&&w.task.id===w.runId&&!ux.running&&tab.value==='wizard'&&w.step===4)w.move(5);if(!ux.running&&tab.value==='home'&&w.current)w.analyze()})
  watch(()=>w.sel.join(','),()=>{if(w.ready)try{sessionStorage.setItem(draftKey(),JSON.stringify(w.sel));sessionStorage.setItem(draftKey()+':ids',JSON.stringify(w.chosen.filter(r=>!r.service&&!r.image).map(r=>Number(r.key))))}catch{};if(w.approval)w.reset()},{flush:'sync'})

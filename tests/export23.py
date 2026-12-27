@@ -14,6 +14,7 @@ with sync_playwright() as pw:
   if args.get('operation')!=['wiz_files']:return r.continue_()
   if hold:held.append(r);return
   data=r.fetch().json()
+  if data.get('code')=='busy':return r.fulfill(json=data)
   data['data']['page'].update(more=True,cursor=300)
   r.fulfill(json=data)
  page.route('**/plugin?**',route)

@@ -1,6 +1,6 @@
 from fixture_wizard import *
-p=file.with_name('areas.py')
-p.write_text(p.read_text().replace('    x=path.lower();',f'    if path.startswith({str(f)!r}+"/"):path=path[{len(str(f))}:]\n    x=path.lower();'))
+from fixture_areas import map_fixture_paths
+map_fixture_paths()
 j=scan()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=__import__('os').getenv('CHROMIUM') or None)

@@ -16,3 +16,9 @@ with tempfile.TemporaryDirectory() as d:
    res=e.browse(j,lambda k,default='':{'q':'/demo9/file','view':'files'}.get(k,default))
    assert res['count']==count//1000
    print(count,'path filter seconds',round(time.monotonic()-t,3),'hits',res['count'])
+
+   if count==100000:
+    for page in (1,2):
+     result=e.browse(j,lambda k,default='':{'q':'/demo9/file','view':'files','page':str(page)}.get(k,default))
+     assert result['count']==100 and len(result['rows'])==(50 if page==1 else 0)
+     assert not {x['id'] for x in result['rows']}.intersection(x['id'] for x in res['rows'])

@@ -166,7 +166,6 @@ def scan(j):
                                     survey.add(match,fid,b,s)
                                     db.execute('insert into fileareas values(?,?,?)',(match[0],fid,match[1]))
                                 rule=wizard.kind(child)
-                                if rule in ('build','pyc'):rule=''
                                 if rule:
                                     tally=patterns.setdefault(rule,[0,0]);tally[0]+=1;tally[1]+=b
                                     db.execute('insert into verified values(?,?)',(fid,ops.json.dumps([ops.stamp(s),ops.parentstamp(fd)])))
@@ -197,9 +196,10 @@ def scan(j):
                 for r in db.execute('select id from items where dir=1 order by id desc'):
                     db.execute('update items set (size,logical,n)=(select coalesce(sum(size),0),coalesce(sum(logical),0),coalesce(sum(n),0) from items where parent=?) where id=?',(r[0],r[0]))
                 db.commit()
-                j['counts']=dict(db.execute('select kind,count(*) from items where dir=0 group by kind'))
-                j['categories']=dict(db.execute('select kind,sum(size) from items where dir=0 group by kind'))
-                j['count']=db.execute('select count(*) from items where dir=0').fetchone()[0]
+                breakdown=db.execute('select kind,count(*),sum(size) from items where dir=0 group by kind').fetchall()
+                j['counts']={k:n for k,n,b in breakdown}
+                j['categories']={k:b for k,n,b in breakdown}
+                j['count']=sum(j['counts'].values())
                 j['bytes']=sum(j['categories'].values())
         finally:os.close(fd)
     if j['state']=='done':j['survey']=dict(survey.finish(),revision=14,areaIndex=True,partIndex=True,patterns=patterns,customCount=len(custom))
@@ -233,11 +233,20 @@ def fullpath(db,j,row):
 
 def browse(j,a,detail=False):
     with c.database(p(j['id']+'.db')) as db:
+        from functools import lru_cache
+        @lru_cache(maxsize=256)
+        def parent_path(parent):
+            ancestor=db.execute('select * from items where id=?',(parent,)).fetchone()
+            if ancestor is None:raise ValueError('Missing parent in scan index.')
+            return fullpath(db,j,ancestor)
+        @lru_cache(maxsize=256)
+        def username(uid):
+            try:return pwd.getpwuid(uid).pw_name
+            except (KeyError,OverflowError):return str(uid)
         def entry(r):
             d=dict(r)
-            d['path']=fullpath(db,j,r)
-            try:d['owner']=pwd.getpwuid(d['uid']).pw_name
-            except (KeyError,OverflowError):d['owner']=str(d['uid'])
+            d['path']=os.path.join(parent_path(r['parent']),r['name']) if r['parent'] else j['root']
+            d['owner']=username(d['uid'])
             return d
         rid=int(a('item','1'))
         row=db.execute('select * from items where id=?',(rid,)).fetchone()
@@ -288,8 +297,23 @@ def browse(j,a,detail=False):
         sort=a('sort')
         if sort not in ('name','mtime','size','n','logical'):sort='size'
         order=' order by '+sort+(' asc' if a('asc')=='1' else ' desc')+',id limit 50 offset ?'
-        count,total=db.execute('select count(*),coalesce(sum(size),0)'+sql,params).fetchone() if a('area') else (db.execute('select count(*)'+sql,params).fetchone()[0],None)
-        rows=[entry(r) for r in db.execute('select *'+sql+order,params+[max(0,int(a('page','0')))*50])]
+        offset=max(0,int(a('page','0')))*50
+        if '/' in query and len(query)>=4 and not tree and sqlite3.sqlite_version_info>=(3,25,0):
+            # One evaluation of matchpath per record. Keep the window narrow,
+            # then fetch just the visible rows by primary key in display order.
+            extra='' if sort=='size' else ','+sort
+            fields='id,size'+extra+',count(*) over () as hits'
+            if a('area'):fields+=',sum(size) over () as bytes_found'
+            ids=db.execute('select '+fields+sql+order,params+[offset]).fetchall()
+            count=ids[0]['hits'] if ids else 0
+            total=(ids[0]['bytes_found'] if ids else 0) if a('area') else None
+            if not ids and offset:
+                count,amount=db.execute('select count(*),coalesce(sum(size),0)'+sql,params).fetchone()
+                if a('area'):total=amount
+            rows=[entry(db.execute('select * from items where id=?',(i['id'],)).fetchone()) for i in ids]
+        else:
+            count,total=db.execute('select count(*),coalesce(sum(size),0)'+sql,params).fetchone() if a('area') else (db.execute('select count(*)'+sql,params).fetchone()[0],None)
+            rows=[entry(r) for r in db.execute('select *'+sql+order,params+[offset])]
         if tree and j['state']=='done' and j.get('disk',{}).get('device'):
             prev=None if emergency() else previous(j,jobs())
             if prev:
@@ -386,14 +410,14 @@ def handle(method,args):
                     try:entry['areas']=areas.local_details(runtime(),entry)
                     except (ValueError,sqlite3.Error,TypeError,KeyError,IndexError):
                         entry.update(state='failed',reason='Index unavailable. Run diagnostics in Settings.')
-            return dict(standard=wizard.SAFE,rules={k:dict(standard=k in wizard.SAFE,retention=k in wizard.LOGS,action='review' if k not in wizard.SAFE else 'standard') for k in wizard.ORDER if k not in ('hold','rotate','build','pyc')},limits={m:forecast(alljobs,m) for m in ('full','quick')},language=ops.module('locale_panel').language(),baseline=baseline(),emergency=emergency(),host=platform.node(),os=os_label(),measurements=c.read(p('measurements.json')) or [],roots=roots(),job=latest,usable=(usable(alljobs) or {}).get("id"),history=alljobs,
+            return dict(standard=wizard.SAFE,rules={k:dict(standard=k in wizard.SAFE,retention=k in wizard.LOGS,action='review' if k not in wizard.SAFE else 'standard') for k in wizard.ORDER},limits={m:forecast(alljobs,m) for m in ('full','quick')},language=ops.module('locale_panel').language(),baseline=baseline(),emergency=emergency(),host=platform.node(),os=os_label(),measurements=c.read(p('measurements.json')) or [],roots=roots(),job=latest,usable=(usable(alljobs) or {}).get("id"),history=alljobs,
                 services=[name for name,path in [('aaPanel','/www/server/panel'),('Docker','/var/run/docker.sock'),('Nginx','/www/server/nginx'),('PHP','/www/server/php'),('MariaDB / MySQL','/www/server/mysql'),('Redis','/www/server/redis')] if os.path.exists(path)])
         if method=='operations':
             if a('operation') in ('index_check','index_repair'):
                 repair=a('operation')=='index_repair'
                 if repair and a('confirm')!='ISOLATE':raise ValueError('Confirm index isolation.')
                 return health.inspect(runtime(),repair)
-            if a('operation') in ('wiz_images','wiz_files'):pass
+            if a('operation') in ('wiz_images','wiz_files','wiz_item'):pass
             elif a('operation').startswith('wiz_'):return wizard.handle(runtime(),j,a,inventory)
             if a('operation')=='baseline':
                 if any(x['state'] in ACTIVE for x in alljobs):raise ValueError('Wait for scan completion.')
@@ -401,7 +425,7 @@ def handle(method,args):
                 c.write(p('baseline.json'),dict(id=a('job')))
                 return dict(baseline=a('job'))
             if emergency() and a('operation') in ('verify','candidates','execute'):raise ValueError('Low plugin disk space. Leave 128 MiB free.')
-            if a('operation') not in ('wiz_images','wiz_files'):return ops.handle(runtime(),a,j)
+            if a('operation') not in ('wiz_images','wiz_files','wiz_item'):return ops.handle(runtime(),a,j)
         if method=='start_scan':
             if ops.busy(runtime()):raise ValueError('Plan running.')
             if latest and latest['state'] in ACTIVE:return latest

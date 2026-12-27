@@ -194,11 +194,74 @@ def deploy(e, target, url, digest, auto):
             shutil.rmtree(work, ignore_errors=True)
 
 
+def snapshot(folder):
+    """Fingerprint bounded, private update backups. Never follow links or mounts."""
+    if not re.fullmatch(r'\.diskpeek-backup-\d+\.\d+\.\d+-[a-z0-9_]{8}', folder.name):
+        return None
+    if folder.parent != ROOT.parent or not shutil.rmtree.avoids_symlink_attacks:
+        return None
+    parent=folder.parent.stat()
+    if parent.st_uid!=os.geteuid() or parent.st_mode&0o022:return None
+    entries=[]
+    def visit(path,depth):
+        s=path.lstat()
+        if (depth>5 or len(entries)>=256 or s.st_dev!=parent.st_dev or s.st_uid!=os.geteuid()
+                or s.st_mode&0o022 or os.path.ismount(path)):
+            raise ValueError('Unmanaged backup')
+        relative=path.relative_to(folder).as_posix()
+        if stat.S_ISDIR(s.st_mode):
+            if relative not in ('.','diskpeek','diskpeek/diskpeek_runtime','diskpeek/__pycache__','diskpeek/diskpeek_runtime/__pycache__'):
+                raise ValueError('Unexpected directory')
+        elif not re.fullmatch(r'diskpeek/(?:info\.json|index\.html|install\.sh|icon\.png|LICENSES\.txt)',relative):
+            module=re.fullmatch(r'diskpeek/(diskpeek_runtime/)?(?:([a-z_][a-z_0-9]*)\.py|__pycache__/([a-z_][a-z_0-9]*)\.cpython-\d+(?:\.opt-[12])?\.pyc)',relative)
+            if not module:raise ValueError('Unexpected file')
+            name=module[2] or module[3]
+            if (module[1] and not (Path(__file__).parent/(name+'.py')).is_file()) or (not module[1] and name!='diskpeek_main'):
+                raise ValueError('Unknown module')
+        entries.append((relative,s.st_dev,s.st_ino,s.st_mode,s.st_ctime_ns,s.st_size))
+        if stat.S_ISDIR(s.st_mode):
+            for item in path.iterdir():visit(item,depth+1)
+        elif not stat.S_ISREG(s.st_mode) or s.st_nlink!=1:
+            raise ValueError('Unmanaged content')
+    try:
+        if not stat.S_ISDIR(folder.lstat().st_mode) or folder.lstat().st_mode&0o077:return None
+        with open('/proc/self/mountinfo','rb') as mounts:
+            for line in mounts:
+                mount=re.sub(rb'\\([0-7]{3})',lambda m:bytes([int(m[1],8)]),line.split()[4])
+                if mount==os.fsencode(folder) or mount.startswith(os.fsencode(folder)+b'/'):return None
+        visit(folder,0)
+        if not (folder/'diskpeek'/'info.json').is_file():return None
+        return hashlib.sha256(json.dumps(sorted(entries)).encode()).hexdigest()
+    except (OSError,ValueError):
+        return None
+
+
+def remember_backup(e,plugin):
+    # Run only after successful activation and smoke test, inside update.lock.
+    folder=Path(plugin).parent
+    signature=snapshot(folder)
+    if not signature:return
+    ledger=e.p('managed-backups.json')
+    records=e.c.read(ledger) or []
+    current=dict(name=folder.name,signature=signature)
+    records=[current]+[r for r in records if r['name']!=folder.name]
+    if (e.c.read(e.p('retention.json')) or {}).get('enabled') is True:
+        for record in records[2:]:
+            name=record['name']
+            if not isinstance(name,str) or not record.get('signature'):continue
+            candidate=ROOT.parent/name
+            if candidate.parent!=ROOT.parent or candidate.name!=name:continue
+            if snapshot(candidate)==record['signature']:
+                shutil.rmtree(candidate)
+        records=records[:2]
+    e.c.write(ledger,records[:32])
+
+
 def status(e):
     result = e.c.read(e.p('updates.json')) or {}
     preference=e.c.read(e.p('update-mode.json')) or {}
     mode='auto' if enabled() else preference.get('mode','notify')
-    result.update(enabled=mode=='auto', mode=mode, current=installed())
+    result.update(retention=(e.c.read(e.p('retention.json')) or {}).get('enabled') is True,enabled=mode=='auto', mode=mode, current=installed())
     backups=[]
     for folder in ROOT.parent.glob('.diskpeek-backup-*'):
         try:
@@ -243,6 +306,9 @@ def handle(e, action, requested=''):
             if action != 'check' and version(target) > version(installed()):
                 result['backup'] = deploy(e, target, url, digest, action == 'daily')
                 result['updated'] = int(time.time())
+                result['backupWarning']=''
+                try:remember_backup(e,result['backup'])
+                except Exception:result['backupWarning']='Update installed. Review backup retention manually.'
         except TimeoutError:
             result['error']='GitHub timeout. Check DNS and outbound HTTPS.'
         except BlockingIOError:
@@ -264,6 +330,10 @@ def daily(e):
 
 def public(e, action, requested=''):
     """Only local, bounded work in aaPanel. One slot per server."""
+    if action in ('keep_two','keep_all'):
+        with e.c.lock(e.p('update.lock'),False):
+            e.c.write(e.p('retention.json'),dict(enabled=action=='keep_two'))
+        return status(e)
     require(action in ('status','startup','check','install','enable','disable','notify'), 'Unknown update action.')
     path=e.p('update-job.json')
     if action in ('enable','disable','notify'):

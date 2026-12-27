@@ -24,7 +24,7 @@ const api=async(method:string,params:any={})=>{
  // Back off in the browser only after an explicit lock refusal on a read.
  // Never replay installs, approvals, cleanup, settings or unknown outcomes.
  const read=['bootstrap','browse','details','job_status','sites','compare','docker_stats'].includes(method)
-  ||method==='operations'&&['status','wiz_files','wiz_images'].includes(params.operation||'status')
+  ||method==='operations'&&['status','wiz_files','wiz_images','wiz_item'].includes(params.operation||'status')
   ||method==='diagnostics'&&params.operation==='list'
  for(let i=0;;i++){
   try{return await requestOnce(method,params)}
@@ -206,6 +206,12 @@ const app=createApp({render,setup(){
    modal.value='update'
   },
   later(){try{localStorage.setItem('diskpeek.later.'+up.data.latest,String(Date.now()+86400000))}catch{}modal.value=''},
+  retention(event){
+   const enabled=event.target.checked
+   event.target.checked=!!up.data.retention
+   if(enabled&&!window.confirm('Keep the two most recent registered backups and permanently remove older unchanged copies after successful updates?'))return
+   up.run(enabled?'keep_two':'keep_all')
+  },
   mode(key){
    if(up.data.mode===key)return
    if(key==='notify'){up.run('notify');return}

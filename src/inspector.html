@@ -1,0 +1,15 @@
+<div class="inspect25" v-if="!subject.dir&&w.current&&w.ready">
+ <template v-if="subject.protected||subject.deferred"><small>{{tr(w.status(subject))}}</small></template>
+ <template v-else-if="w.row(subject)">
+  <button class="green full" :disabled="w.working||w.paging||ux.running" @click="w.change(w.row(subject))">{{w.selected(subject)?tr('Remove from plan'):tr('Add to plan')+' · '+tr(w.row(subject).action)}}</button>
+ </template>
+ <template v-else-if="w.excludedIndex.has(String(subject.id))"><p class="note">{{tr(w.excludedIndex.get(String(subject.id)).why)}}</p></template>
+ <template v-else-if="w.paged">
+  <button class="full" :disabled="w.working||w.paging||ux.running||w.probe.busy" @click="w.checkFile(subject)">{{tr(w.probe.busy?'Checking…':'Check this file')}}</button>
+  <div v-if="w.probe.id===subject.id" aria-live="polite">
+   <p class="note" v-if="w.probe.why">{{tr(w.probe.why)}}</p>
+   <button v-if="w.probe.row" class="green full" :disabled="w.working||w.paging||ux.running" @click="w.addChecked(subject)">{{tr('Add to plan')}} · {{bytes(w.probe.row.estimate)}}</button>
+  </div>
+ </template>
+ <p v-else class="note">{{tr('Outside cleanup rules')}}</p>
+</div>

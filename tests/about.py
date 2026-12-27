@@ -21,7 +21,7 @@ with sync_playwright() as pw:
   if 's=updates' not in r.request.url:return r.continue_()
   action=urllib.parse.parse_qs(r.request.post_data)['actionName'][0]
   calls.append(action)
-  r.fulfill(json={'ok':True,'data':dict(current='0.23.0',mode={'enable':'auto','disable':'manual'}.get(action,'notify'),enabled=action=='enable',available=action in ('startup','check'),latest='0.24.0' if action in ('startup','check') else '0.23.0',checked=1798374312)})
+  r.fulfill(json={'ok':True,'data':dict(current='0.25.0',retention=action=='keep_two',mode={'enable':'auto','disable':'manual'}.get(action,'notify'),enabled=action=='enable',available=action in ('startup','check'),latest='0.26.0' if action in ('startup','check') else '0.25.0',checked=1798374312)})
  page.route('**/plugin?**',route)
  page.goto('http://127.0.0.1:%s'%srv.server_port)
  page.evaluate("document.documentElement.className='dark'")
@@ -39,6 +39,7 @@ with sync_playwright() as pw:
  mode('Ask on startup').wait_for()
  page.evaluate("document.documentElement.className='dark'")
  page.locator('.dp.dark').screenshot(path='artifacts/about21.png')
+ assert 'aaPanel 8.0.x' in page.locator('.about20').inner_text()
  assert page.locator('.about20 a').count()==4
  page.once('dialog',lambda d:d.dismiss())
  mode('Automatic updates').click()
@@ -61,6 +62,16 @@ with sync_playwright() as pw:
  page.evaluate("delete window.jQuery")
  page.get_by_text('Refresh status').click()
  page.locator('.modes21 .sel').filter(has_text='Ask on startup').wait_for()
+ toggle=page.locator('.keep25 input')
+ page.once('dialog',lambda d:d.dismiss())
+ toggle.click()
+ assert 'keep_two' not in calls and not toggle.is_checked()
+ page.once('dialog',lambda d:d.accept())
+ toggle.click()
+ page.locator('.keep25 input:checked').wait_for()
+ toggle.click()
+ page.locator('.keep25 input:not(:checked)').wait_for()
+ assert calls[-2:]==['keep_two','keep_all']
  assert not errors,errors
  b.close()
 srv.shutdown()

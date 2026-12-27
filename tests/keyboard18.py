@@ -1,5 +1,6 @@
 from fixture_wizard import *
-exec('\n'.join(open('areas_test.py').read().splitlines()[1:3]))
+from fixture_areas import map_fixture_paths
+map_fixture_paths()
 setup()
 add('var/lib/docker/overlay2/abc/diff/server.bin',b'0'*5000000)
 add('www/server/data/demo.err',b'0'*3000000)

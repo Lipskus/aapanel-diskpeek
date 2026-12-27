@@ -7,12 +7,12 @@ LABELS.update(man='Man page cache',pip='pip packages',composer='Composer archive
 LABELS.update(aptcache='APT cache',piphttp='pip HTTP cache',metadata='Composer metadata',pyc='Stale Python cache',build='Build leftovers',dbarchive='Archived database logs',journal='systemd journals',rotate='Log rotation')
 LABELS['account']='User cache'
 SAFE=('apt','web','temp','man','aptcache','piphttp','metadata')
-LOGS=('logs','panel','npm','dbarchive','journal','rotate')
+LOGS=('logs','panel','npm','dbarchive','journal')
 def retention(a):
     policy=dict(days=int(a('days','90')),keep=int(a('keep','3')),backupDays=int(a('backupDays','30')),journalDays=int(a('journalDays','30')))
     for k,v in policy.items():require(v in ((1,3,5,10) if k=='keep' else (7,14,30,60,90,180,365)),'Invalid retention.')
     return policy
-ORDER=(*SAFE,'hold','pip','composer','npm','panel','crash','docker','logs','backup','dbarchive','pyc','build','account','journal','rotate')
+ORDER=(*SAFE,'pip','composer','npm','panel','crash','docker','logs','backup','dbarchive','account','journal')
 APT='/var/cache/apt/archives'
 STATUS='/var/lib/dpkg/status'
 RULES=[
@@ -20,8 +20,6 @@ RULES=[
  ('aptcache',r'/var/cache/apt/(?:src)?pkgcache\.bin',30),
  ('piphttp',r'/root/\.cache/pip/http-v2/(?:[a-f0-9]/){5}[a-f0-9]{56}\.body',30),
  ('metadata',r'/root/\.(?:cache/composer|composer/cache)/repo/[A-Za-z0-9_.-]+/(?:provider-[A-Za-z0-9_$.+-]+|packages|packages-[A-Za-z0-9_.-]+)\.json',30),
- ('pyc',r'/(?:www/server/panel|usr/local/lib/python3\.\d+|opt)/(?:[A-Za-z0-9_.+-]+/){0,16}__pycache__/([A-Za-z0-9_]+)\.(cpython-[0-9]+)(?:\.opt-[12])?\.pyc',30),
- ('build',r'/www/server/(?:php/\d{2,3}/src|nginx/objs|(?:src|source)/(?:php|nginx)-[0-9.]+)/(?:[A-Za-z0-9_+-]+/){0,12}[A-Za-z0-9_+-]+\.o',90),
  ('dbarchive',r'/(?:www/server/data|var/log/(?:mysql|mariadb)|www/server/mysql/logs)/[a-zA-Z0-9_.-]+\.(?:err|log)(?:\.\d+|[-.]\d{4}-?\d{2}-?\d{2})\.(?:gz|xz|zst)',90),
  ('man',r'/var/cache/man/(?:[A-Za-z0-9_@.-]+/)?cat[1-9]/[a-zA-Z0-9_.+-]+\.[1-9][a-z]*\.gz',30),
  ('pip',r'/root/\.cache/pip/wheels/(?:[a-f0-9]{2}/){3}[a-f0-9]{16,64}/[a-zA-Z0-9_+.-]+\.whl',90),
@@ -40,9 +38,6 @@ def kind(path):
         for k,r,_ in RULES:
             match=r.fullmatch(path)
             if match:
-                if k=='pyc':
-                    import sys
-                    if match[2]!=sys.implementation.cache_tag:return ''
                 return k
     return ''
 def require(ok,why):
@@ -91,18 +86,6 @@ def validate_content(k,fd,name,s,match,pattern,packages,keep=3):
         require(header(fd,name,4)==b'PK\x03\x04','HTTP response is not a wheel archive.')
     elif k=='metadata':
         require(header(fd,name,64).lstrip().startswith(b'{'),'Unrecognized repository metadata.')
-    elif k=='build':
-        h=header(fd,name,18)
-        require(len(h)==18 and h.startswith(b'\x7fELF') and h[5]==1 and h[16:18]==b'\x01\0','Not a relocatable ELF object.')
-    elif k=='pyc':
-        import sys,importlib.util
-        h=header(fd,name,16)
-        require(len(h)==16 and match[2]==sys.implementation.cache_tag and h[:4]==importlib.util.MAGIC_NUMBER and h[4:8]==bytes(4),'Different interpreter or Python cache format.')
-        try:src=os.stat('../'+match[1]+'.py',dir_fd=fd,follow_symlinks=False)
-        except FileNotFoundError:raise ValueError('Python source missing.')
-        require(stat.S_ISREG(src.st_mode) and src.st_uid==s.st_uid and not src.st_mode&0o022 and src.st_size>0,'Untrusted Python source owner, size or permissions.')
-        require(struct.unpack('<II',h[8:])!=(int(src.st_mtime)&0xffffffff,src.st_size&0xffffffff),'Current Python cache · source time and size match.')
-        require(src.st_mtime>s.st_mtime,'No newer source verified for Python.')
     elif k=='apt':
         require(tuple(unquote(x) for x in match.groups()) in packages and header(fd,name,21).startswith(b'!<arch>\ndebian-binary'),'Installed package version not verified.')
     elif k=='web':
@@ -217,8 +200,8 @@ def files(e,j,opts,reasons=None,policy=None,page=None,ids=None):
                     page['more']=True;break
                 page['cursor']=x['id'];page['checked']+=1
             path=e.fullpath(db,j,x)
-            k=kind(path) or ('hold' if e.ops.allowed(path) else '')
-            if k in ('hold','build','pyc'):continue
+            k=kind(path)
+            if not k:continue
             baseline=json.loads(x['identity'])
             if page is not None and k=='backup':
                 matched=next(pattern for group,pattern,_ in RULES if group=='backup').fullmatch(path)
@@ -290,6 +273,16 @@ def handle(e,j,a,inventory=None):
     require(j.get('exclusions',[])==opts['exclude'],'Exclusions changed. Run a full scan again.')
     cap=capacity(e,j)
     policy=retention(a)
+    if op=='wiz_item':
+        key=int(a('item','0'))
+        require(0<key<2**62,'Invalid scan item.')
+        page=dict(cursor=0,checked=0,more=False,excluded=[])
+        found=files(e,j,opts,policy=policy,page=page,ids=[key])[0]
+        if found:
+            row=found[0]
+            row['token']=digest(row)
+            return dict(row=row)
+        return dict(why=page['excluded'][0]['why'] if page['excluded'] else 'Outside cleanup rules')
     if op in ('wiz_files','wiz_images'):
         reasons={};stats={}
         page=dict(cursor=max(0,int(a('cursor','0'))),checked=0,more=False,excluded=[])

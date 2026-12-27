@@ -1,0 +1,229 @@
+import {locale,direction,setLanguage,tr} from './i18n'
+import {wizard} from './wizard'
+import {historyTools} from './history'
+import {extras} from './extra'
+import {review} from './review'
+import {reactive,watch} from 'vue'
+import {metadata,splitMap,trend} from './dashboard'
+import {panelWindow} from './window'
+import {createApp,ref,computed,onUnmounted,h} from 'vue'
+import {render} from './render'
+import css from './style.css'
+import {Package,FileClock,ListChecks,ClipboardCheck,Check,SlidersHorizontal,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck,Sun,Moon} from 'lucide-vue-next'
+const root=Array.from(document.querySelectorAll<HTMLElement>('#diskpeek02')).reverse().find(x=>!x.shadowRoot)!
+const shell=panelWindow(root)
+const shadow=root.attachShadow({mode:'open'})
+const style=document.createElement('style');style.textContent=css;shadow.append(style)
+const el=document.createElement('div');shadow.append(el)
+const icons={Package,FileClock,ListChecks,ClipboardCheck,Check,SlidersHorizontal,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck,Sun,Moon}
+const win=window as any
+const api=async(method:string,params:any={})=>{
+ let url='/plugin?action=a&name=diskpeek&s='+method,r
+ if(win.jQuery?.ajax)r=await win.jQuery.ajax({url,headers:{'X-DiskPeek':'1'},type:'POST',data:params,timeout:30000})
+ else r=await(await fetch(url,{method:'POST',headers:{'X-DiskPeek':'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})},body:new URLSearchParams(params)})).json()
+ if(typeof r==='string')r=JSON.parse(r)
+ if(r?.data?.ok!==undefined)r=r.data
+ if(!r?.ok)throw Error(r?.error||r?.msg||'Check aaPanel session.')
+ if(method==='bootstrap')setLanguage(r.data.language)
+ return r.data
+}
+const app=createApp({render,setup(){
+ const ext=ref(''),since=ref('');const boot=ref<any>({roots:[],history:[],services:[]}),job=ref<any>(null),tab=ref('home'),scope=ref('/'),modal=ref(''),err=ref(''),loading=ref(false),busy=ref(false),list=ref<any>({rows:[]}),detail=ref<any>(null),parent=ref(1),page=ref(0),sort=ref('size'),asc=ref(false),q=ref(''),minimum=ref(''),kind=ref(''),owner=ref(''),md=ref(''),copy=ref(''),stop=ref(false),wide=ref(false)
+ const bytes=(n:number)=>{if(n==null)return '—';let i=Math.min(5,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString(locale.value,{maximumFractionDigits:2})+' '+['B','KiB','MiB','GiB','TiB','PiB'][i]}
+ const forms={file:['file','files','files'],result:['result','results','results'],skip:['skip','skips','skips'],op:['action','actions','actions'],item:['item','items','items']}
+ function plural(n,key){n=Number(n||0);return num(n)+' '+forms[key][n===1?0:1]}
+ const num=(n:number)=>Number(n||0).toLocaleString(locale.value)
+ const date=(n:number)=>n?new Date(n*1000).toLocaleString(locale.value):'—'
+ const state:any={queued:'Queued',running:'Scanning',done:'Completed',partial:'Partial result',cancelled:'Cancelled',failed:'Error'}
+ const days=ref(7),extra=ref(false),branches=ref<any>({}),phase=ref(1),selectedMode=ref('full')
+ const navigation=[['home','LayoutDashboard','Overview'],['areas','ChartPie','Analyzer'],['plan','Brush','Cleanup'],['history','History','History'],['settings','Settings','Settings']]
+ const good=computed(()=>boot.value.history?.find(x=>x.id===boot.value.usable))
+ function latest(){const b=boot.value;job.value=b.job&&!['queued','running','done'].includes(b.job.state)&&good.value?good.value:b.job}
+
+ const series=computed(()=>trend(boot.value.measurements||[],job.value,days.value))
+ const axis=computed(()=>{
+   const values=series.value.map(x=>x.used),min=Math.min(...values),max=Math.max(...values)
+   if(min===max)return [bytes(min)]
+   const labels=[1,2/3,1/3,0].map(t=>bytes(min+t*(max-min)))
+   return new Set(labels).size===4?labels:[1,2/3,1/3,0].map(t=>signed(Math.round(t*(max-min))))
+ })
+ const chart=computed(()=>series.value.map(v=>v.x+','+v.y).join(' '))
+ const blocks=computed(()=>splitMap(cats.value))
+ const advice=computed(()=>cats.value.filter(([k,v])=>v>0).sort((a,b)=>Number(['Logs','Backups','aaPanel','Containers'].includes(b[0]))-Number(['Logs','Backups','aaPanel','Containers'].includes(a[0]))))
+ const visible=computed(()=>{
+   const out:any[]=[]
+   function visit(rows:any[],depth:number,base:number){
+    for(const r of rows){
+     out.push({...r,depth,base})
+     let b=branches.value[r.id]
+     if(b&&depth<32){visit(b.rows,depth+1,r.size)
+      if(b.count>b.rows.length)out.push({more:true,id:'more'+r.id,row:r,depth:depth+1})}
+    }
+   }
+   visit(list.value.rows||[],0,list.value.parent?.size||job.value?.bytes);return out
+ })
+ async function toggle(r,more=false){
+   if(!r.dir)return show(r)
+   let b=branches.value[r.id]
+   if(b&&!more){delete branches.value[r.id];return}
+   const version=seq
+   try{
+    const data=await api('browse',{job:job.value.id,item:r.id,view:'tree',page:more?Math.ceil(b.rows.length/50):0,sort:sort.value,asc:asc.value?1:0})
+    if(version!==seq)return
+    branches.value[r.id]={rows:[...(more?b.rows:[]),...data.rows.filter(x=>x.id!==r.id)],count:data.count}
+    if(!more&&el.clientWidth>850)show(r)
+   }catch(e){fail(e)}
+ }
+ function pick(j){if(active.value)return;job.value=j;scope.value=boot.value.roots.some(r=>r.path===j.root)?j.root:'/';go('home')}
+ const signed=(n:number)=>n==null?'—':(n>0?'+':n<0?'−':'')+bytes(Math.abs(n))
+ const glyph=(r:any)=>r.dir?(branches.value[r.id]?'FolderOpen':'Folder'):/\.(zip|tar|gz|bz2|xz|7z)$/i.test(r.name)?'FileArchive':/\.(db|sql|ibd)$/i.test(r.name)?'Database':/\.(log|txt|err)$/i.test(r.name)?'FileText':'File'
+ const iconsFor=(k:string)=>metadata[k]||metadata['Other']
+ const colors=['#05af66','#4396ef','#ffb42c','#9673dc','#12b6bf','#ed8168','#788ea4','#98bf4f']
+ const active=computed(()=>['running','queued'].includes(job.value?.state))
+ const ready=computed(()=>job.value?.disk&&job.value?.state!=='failed'&&(!active.value||job.value?.elapsed>=1))
+ const disk=computed(()=>job.value?.disk||boot.value.roots.find(x=>x.path===scope.value)||{})
+ const pct=(v,t)=>t?Math.round(v/t*1000)/10:0
+ const usage=computed(()=>pct(disk.value.used,disk.value.total))
+ const cats=computed(()=>Object.entries(job.value?.categories||{}).sort((a:any,b:any)=>b[1]-a[1]))
+ let timer:any,searchTimer:any,seq=0,gen=0
+ function fail(e){err.value=e.message||'Cannot connect to aaPanel. Check session.'}
+ async function init(){
+  err.value='';loading.value=true
+  try{boot.value=await api('bootstrap');latest();scope.value=boot.value.roots.some(r=>r.path===job.value?.root)?job.value.root:'/';poll();ux.send()}catch(e){fail(e)}finally{loading.value=false}
+ }
+ function poll(){
+  clearTimeout(timer)
+  if(!active.value)return
+  let id=job.value.id
+  timer=setTimeout(async()=>{try{let r=await api('job_status',{job:id});if(job.value?.id!==id)return;job.value=r
+    if(!active.value){stop.value=false;boot.value=await api('bootstrap');latest();go('home');ux.send();if(['tree','files'].includes(tab.value))fetchRows()}
+  }catch(e){fail(e)}poll()},1500)
+ }
+ async function start(mode,subdir=0){
+  if(busy.value||active.value||ux.dirty&&tab.value==='settings'&&!window.confirm('Discard unsaved changes and start scan?'))return
+  if(ux.dirty&&tab.value==='settings')ux.discard()
+  busy.value=true;err.value=''
+  try{job.value=await api('start_scan',{root:scope.value,mode,...(subdir?{subdir,job:job.value.id}:{})});modal.value='';go('home');phase.value=1;stop.value=false;poll();ux.send()}catch(e){fail(e)}finally{busy.value=false}
+ }
+ async function cancel(){try{await api('cancel_job',{job:job.value.id});stop.value=true}catch(e){fail(e)}}
+ const svc=ref<any>(null),serviceNote=ref(''),needle=ref(''),group=ref('images'),selected=ref<any>(null)
+ const matches=computed(()=>((tab.value==='sites'?svc.value?.rows:svc.value?.[group.value])||[]).filter(r=>(group.value!=='images'||tab.value!=='docker'||!hist.image||(hist.image==='free'?r.refs===0:hist.image==='tag'?r.name==='Untagged':r.refs>0))&&[r.name,r.id,r.hint?.app,r.fullId,r.path,r.info,r.project,...(r.aliases||[])].join(' ').toLowerCase().includes(needle.value.toLowerCase())))
+ const site=computed(()=>selected.value||matches.value[page.value*50])
+ const rev=reactive(review(api,tab,job,fail,modal,active,r=>w.status(r)))
+ const hist=historyTools(api,boot,job,rev,fail,go,tab,site)
+ async function loadService(path='',offset=0){
+  const n=++seq
+  loading.value=true;svc.value=null;serviceNote.value='';selected.value=null;page.value=offset
+  try{
+   const method=tab.value==='docker'?'docker_stats':tab.value
+   const data=await api(method,{job:job.value.id,path,page:offset,...(method==='compare'&&hist.chosen.length?{before:hist.chosen[0],after:hist.chosen[1]}:{})})
+   if(n!==seq)return
+   if(data.unavailable)serviceNote.value=data.unavailable
+   else svc.value=data
+  }catch(e){if(n===seq)serviceNote.value=e.message||'Could not read data.'}
+  finally{if(n===seq)loading.value=false}
+ }
+
+ const ux=extras(api,job,boot,rev,go)
+ const w=wizard(api,job,boot,ux,tab,go,bytes,modal)
+ watch(()=>rev.data?.protected?.join('|')+'#'+rev.data?.later?.join('|'),(v,prev)=>{if(prev!=='undefined#undefined'&&v!=='undefined#undefined'&&w.ready&&w.current&&!ux.running)w.analyze(false,w.adv)})
+ watch(()=>w.preview,(next,prev)=>{if(next){const origin=shadow.activeElement as HTMLElement;setTimeout(()=>{if(w.preview)el.querySelector<HTMLElement>('.details15 button')?.focus()},10);lastFocus=origin}else if(prev){const origin=lastFocus;setTimeout(()=>origin?.focus(),0)}})
+ let lastFocus:HTMLElement|null=null
+ const outside=ref(false),areaFilter=ref(''),moreMenu=ref(false),back=ref<any>(null)
+ function trapImage(e){
+  const btns=Array.from(el.querySelectorAll<HTMLElement>('.details15 button:not(:disabled)'))
+  if(e.shiftKey&&shadow.activeElement===btns[0]){e.preventDefault();btns[btns.length-1]?.focus()}
+  if(!e.shiftKey&&shadow.activeElement===btns[btns.length-1]){e.preventDefault();btns[0]?.focus()}
+ }
+ function closeDetail(){const id=detail.value?.item?.id;gen++;detail.value=null;setTimeout(()=>el.querySelector<HTMLElement>('[data-item="'+id+'"] .name')?.focus(),0)}
+ async function locate(id){
+  const n=++seq,j=job.value.id
+  try{
+   const d=await api('details',{item:id,job:j})
+   if(n!==seq||job.value.id!==j||!d.item)return
+   if(tab.value==='files')back.value={j,outside:outside.value,area:areaFilter.value,q:q.value,kind:kind.value,owner:owner.value,minimum:minimum.value,ext:ext.value,since:since.value,extra:extra.value,sort:sort.value,asc:asc.value,page:page.value,id,top:el.querySelector('.results .scroll')?.scrollTop||0}
+   go('tree',true);parent.value=d.item.parent||1;page.value=d.folderPage||0;await fetchRows(id)
+  }catch(e){if(n===seq)fail(e)}
+ }
+ function go(t,skip=false){
+  if(t==='tips')t='areas'
+  if(tab.value==='settings'&&t!=='settings'&&ux.dirty&&!window.confirm('Settings have not been saved. Discard changes?'))return
+  if(tab.value==='settings'&&t!=='settings'&&ux.dirty)ux.discard()
+  moreMenu.value=false;w.preview=null;if(t!=='wizard')w.pane=false
+  if(t==='plan'){if(!w.current&&good.value&&!active.value){job.value=good.value;go('home');setTimeout(()=>w.openPlan(),20);return}w.openPlan();return}
+  const saved=t==='files'&&tab.value==='tree'&&back.value?.j===job.value?.id?back.value:null
+  if(t!=='tree')back.value=null
+  ux.msg='';if(['settings','progress','quarantine','plan'].includes(t))ux.send()
+  if(t==='home'&&rev.data&&rev.data.job!==job.value?.id)rev.data=null
+  rev.enter(t)
+  svc.value=null;serviceNote.value='';needle.value='';group.value='images';selected.value=null
+  seq++;gen++;clearTimeout(searchTimer);tab.value=t;detail.value=null;list.value={rows:[]};parent.value=1;sort.value='size';asc.value=false;q.value=kind.value=owner.value=ext.value=since.value=minimum.value='';page.value=0;loading.value=false
+  branches.value={};extra.value=false;areaFilter.value='';outside.value=false
+  if(saved){outside.value=saved.outside;areaFilter.value=saved.area;q.value=saved.q;kind.value=saved.kind;owner.value=saved.owner;minimum.value=saved.minimum;ext.value=saved.ext;since.value=saved.since;extra.value=saved.extra;sort.value=saved.sort;asc.value=saved.asc;page.value=saved.page;fetchRows(saved.id,saved.top)}
+  else if(!skip&&(t==='tree'||t==='files'))fetchRows()
+  if(['sites','docker','compare'].includes(t))loadService()
+  el.querySelector('main')?.scrollTo(0,0)
+ }
+ async function fetchRows(target=0,top=-1){
+  const n=++seq;loading.value=true;err.value=''
+  try{const data=await api('browse',{job:job.value.id,item:parent.value,view:tab.value,area:areaFilter.value,outside:outside.value?1:0,page:page.value,sort:sort.value,asc:asc.value?1:0,q:q.value,minimum:minimum.value,owner:owner.value,ext:ext.value,since:since.value?Math.floor(Date.parse(since.value)/1000):'',kind:kind.value})
+  if(n===seq){
+    list.value=data;branches.value={}
+    if(target){
+     const match=data.rows.find(r=>r.id===target)
+     if(!match){err.value='Object not found in this scan.';return}
+     if(top<0||el.clientWidth>850)await show(match)
+     setTimeout(()=>{if(n!==seq)return;const sc=el.querySelector('.results .scroll');if(sc&&top>=0)sc.scrollTop=top;const node=el.querySelector<HTMLElement>('[data-item="'+target+'"] .name');node?.focus({preventScroll:true});node?.scrollIntoView({block:'nearest'})},45)
+    }else if(el.clientWidth>850&&data.rows?.length)show(data.rows[0])
+    else detail.value=null
+   }}catch(e){if(n===seq)fail(e)}finally{if(n===seq)loading.value=false}
+ }
+ function filter(){clearTimeout(searchTimer);page.value=0;searchTimer=setTimeout(fetchRows,350)}
+ function files(k,area='',protectedOnly=false){go('files',true);outside.value=protectedOnly;areaFilter.value=area;kind.value=k;fetchRows()}
+ function folder(n){tab.value='tree';kind.value=owner.value=minimum.value=ext.value=since.value='';parent.value=n||1;page.value=0;q.value='';detail.value=null;gen++;fetchRows()}
+ async function show(row){const token=++gen;try{const d=await api('details',{item:row.id,job:job.value.id});if(gen===token){detail.value=d;if(el.clientWidth<=850)el.querySelector("main")?.scrollTo(0,0)}}catch(e){fail(e)}}
+ function ordering(k){asc.value=sort.value===k?!asc.value:k==='name';sort.value=k;page.value=0;fetchRows()}
+ const format=ref('md'),privacy=ref('smart'),reports=ref<any>({}),reportBusy=ref(false)
+ let reportSequence=0
+ const output=computed(()=>reports.value[format.value==='md'?'text':format.value]||'')
+ watch(modal,(next,prev)=>{if(prev==='report'&&next!=='report'){reportSequence++;reports.value={};reportBusy.value=false;privacy.value='smart'}})
+ async function preview(level:any='smart'){
+   const n=++reportSequence,id=job.value.id
+   if(typeof level!=='string'){level='smart';format.value='md'}
+   privacy.value=level;reports.value={};reportBusy.value=true;err.value=''
+   if(level==='confirm'){modal.value='report';reportBusy.value=false;return}
+   try{
+    const r=await api('report',{job:id,...w.policy,privacy:level,consent:level==='full'?'LOCAL':''})
+    if(n===reportSequence&&job.value?.id===id){reports.value=r;modal.value='report'}
+   }catch(e){if(n===reportSequence)fail(e)}finally{if(n===reportSequence)reportBusy.value=false}
+ }
+ function download(){if(!output.value||reportBusy.value)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([output.value],{type:({md:'text/markdown',csv:'text/csv',json:'application/json'})[format.value]+';charset=utf-8'}));a.download='DiskPeek-'+job.value.id.slice(0,8)+'-'+privacy.value+'.'+format.value;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+  async function clipboard(path){try{await navigator.clipboard.writeText(path);copy.value='Copied';setTimeout(()=>copy.value='',1800)}catch{window.prompt('Copy path',path)}}
+ let dialogOrigin:any
+ watch(()=>modal.value||ux.dialog,(val,old)=>{
+  if(val&&!old)dialogOrigin=shadow.activeElement
+  setTimeout(()=>{
+   if(!val){dialogOrigin?.focus();return}
+   const d=el.querySelector<HTMLElement>('.shade .dialog')
+   if(!d)return
+   d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label',d.querySelector('h2')?.textContent||'DiskPeek')
+   d.tabIndex=-1;d.focus()
+  },10)
+ })
+ el.addEventListener('keydown',e=>{
+  if(e.key!=='Tab'||w.preview)return
+  const d=el.querySelector('.shade .dialog');if(!d)return
+  const items=Array.from(d.querySelectorAll<HTMLElement>('button:enabled,input:enabled,select:enabled,textarea:enabled,[href]')).filter(x=>x.offsetWidth)
+  if(!items.length){e.preventDefault();return}
+  const index=items.indexOf(shadow.activeElement as HTMLElement)
+  if(index<0||e.shiftKey&&index===0||!e.shiftKey&&index===items.length-1){e.preventDefault();items[e.shiftKey?items.length-1:0].focus()}
+ })
+ init()
+ onUnmounted(()=>{shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
+ return {...shell,tr,locale,direction,good,axis,w,plural,outside,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,selected,matches,site,loadService,days,extra,branches,phase,selectedMode,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,filter,files,folder,show,ordering,preview,download,clipboard}
+}})
+app.component('Ico',(props:any)=>h(icons[props.n],{size:props.s||16,strokeWidth:1.9}))
+app.mount(el)
+const ob=new MutationObserver(()=>{if(!root.isConnected){ob.disconnect();app.unmount()}})
+window.addEventListener("pagehide",()=>{ob.disconnect();app.unmount()},{once:true})
+ob.observe(document.body,{childList:true,subtree:true})

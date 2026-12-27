@@ -1,0 +1,8 @@
+node_modules/
+src/render.js
+diskpeek/index.html
+__pycache__/
+*.pyc
+tests/tmp*/
+tests/artifacts/
+tests/previous/

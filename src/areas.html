@@ -1,0 +1,23 @@
+<div v-if="tab==='areas'" class="w10">
+<div class="row sub wrap"><b>16 areas</b><em></em><button @click="preview" :disabled="reportBusy"><Ico n="Download"/>Export for analysis</button></div>
+<div v-if="!job.areas" class="info10">A successful full scan in 0.19 is required.<button @click="modal='scan'">{{tr('New scan')}}</button></div>
+<div v-else class="panels10">
+<section><h2><Ico n="Layers"/>What uses space?<em></em><small>{{date(job.created)}}</small></h2>
+<p>Data size at scan time. Files over 30 days old may still be needed. Expand details to review reasons and next steps.</p>
+<div class="list10 area11"><table><thead><tr><th>Area</th><th>{{tr('Files')}}</th><th>{{tr('Size')}}</th><th>Over 30 days</th></tr></thead><tbody>
+<tr v-for="x in w.areas" tabindex="0" @keydown.enter="w.areaId=x.id;w.areaView()" @click="w.areaId=x.id;w.areaView()" :class="{chosen:w.area.id===x.id}"><td><b>{{tr(x.name)}}</b><div class="meter"><b :style="{width:pct(x.size,w.areas[0].size)+'%'}"></b></div></td><td>{{num(x.count)}}</td><td>{{bytes(x.size)}}</td><td>{{bytes(x.old)}}</td></tr></tbody></table></div>
+<div class="row wrap"><small>Scope · {{job.root}}</small><em></em><button :disabled="!w.current||ux.running" class="green" @click="w.analyze(true,true)">Open cleanup<Ico n="ArrowRight"/></button></div>
+</section>
+<section class="aside10 areaDetail15"><h2><Ico n="Search"/>{{tr(w.area.name)}}</h2><div class="strip10 result10"><b>{{bytes(w.area.size)}}</b><small>{{w.area.count?'Detected data · savings not guaranteed':'No matches in scope'}}</small></div>
+<div><div class="fact10" v-for="(v,k) in w.area.parts"><span>{{tr(k)}} <small>{{plural(v[0],'file')}}</small></span><b>{{bytes(v[1])}}</b></div></div>
+<div class="info10"><Ico n="Info"/>{{w.area.note}}</div>
+<p v-if="w.area.id==='backup'">Archives of equal size · {{job.survey.sameSize}}. Compare contents to verify equality.</p>
+<div v-if="w.area.id==='docker'&&w.stats.images!=null" class="soft10"><button @click="w.analyze(true,true,'docker')">Docker images · {{w.stats.images}} ›</button>Unreferenced · {{w.stats.unused}}<br>Stopped containers · {{w.stats.stopped}}<br>Unused BuildKit · {{bytes(w.stats.buildBytes)}}</div>
+<button v-if="job.survey?.areaIndex&&w.area.count" class="green full" @click="files('',w.area.id)">Show all files ({{num(w.area.count)}})</button><small v-else-if="w.area.count">Run a new scan to see the full file list.</small>
+<template v-if="job.survey?.areaIndex&&w.ready&&w.area.count">
+<div class="row wrap"><button @click="files('',w.area.id,true)" title="Outside file cleanup rules">{{tr('Protected')}}</button><button v-for="[k,t] in [['all','Largest'],['eligible','Review'],['skipped','Skipped']]" :class="{chosen:w.areaMode===k}" @click="w.areaMode=k;w.areaLimit=50">{{tr(t)}}</button></div>
+<template v-if="w.areaMode!=='all'"><small>{{plural(w.areaRows.length,'file')}} · check status</small><button v-for="r in w.areaRows.slice(0,w.areaLimit)" class="plain full break" @click="locate(Number(r.key))">{{r.path}} · {{r.why||r.action}} · {{bytes(r.size)}}</button><button v-if="w.areaRows.length>w.areaLimit" @click="w.areaLimit+=50">Show more</button></template></template>
+<template v-if="w.areaMode==='all'||!w.ready"><h3 v-if="w.area.top.length">Largest files · open details</h3>
+<button v-for="[size,id,path] in w.area.top" class="link child" @click="locate(id)"><Ico n="File"/><span :title="path" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">{{path.split('/').pop()}}</span><em></em>{{bytes(size)}}<Ico n="ChevronRight"/></button>
+</template><button @click="go(({docker:'docker',wp:'sites',db:'data',php:'web',web:'web',backup:'backup',panel:'panel',journal:'logs',system:'system',apt:'system'})[w.area.id]||'tree')">Go to details</button>
+</section></div></div>

@@ -17,20 +17,40 @@ const style=document.createElement('style');style.textContent=css;shadow.append(
 const el=document.createElement('div');shadow.append(el)
 const icons={Package,FileClock,ListChecks,ClipboardCheck,Check,SlidersHorizontal,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck,Sun,Moon}
 const win=window as any
+let disposed=false
+const controllers=new Set<AbortController>()
 const api=async(method:string,params:any={})=>{
- let url='/plugin?action=a&name=diskpeek&s='+method,r
- if(win.jQuery?.ajax)r=await win.jQuery.ajax({url,headers:{'X-DiskPeek':'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})},type:'POST',data:params,timeout:method==="updates"?60000:30000})
- else {
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),method==='updates'?60000:30000)
-  try{r=await(await fetch(url,{method:'POST',signal:controller.signal,headers:{'X-DiskPeek':'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})},body:new URLSearchParams(params)})).json()}
-  catch{throw Error('Connection interrupted. Refresh status before retrying an action.')}
-  finally{clearTimeout(timeout)}
- }
- if(typeof r==='string')r=JSON.parse(r)
- if(r?.data?.ok!==undefined)r=r.data
- if(!r?.ok)throw Error(r?.error||r?.msg||'Check aaPanel session.')
- if(method==='bootstrap')setLanguage(r.data.language)
- return r.data
+ if(disposed)throw Error('DiskPeek closed.')
+ const url='/plugin?action=a&name=diskpeek&s='+method
+ const headers={'X-DiskPeek':'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})}
+ const ms=method==='updates'?5000:30000
+ const control=new AbortController()
+ controllers.add(control)
+ let timer,request
+ try{
+  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{
+   reject(Error('Request timed out. Refresh status before retrying.'))
+   control.abort();request?.abort?.()
+  },ms)})
+  const send=async()=>{
+   if(win.jQuery?.ajax){
+    request=win.jQuery.ajax({url,headers,type:'POST',data:params,timeout:ms,global:false})
+    return await request
+   }
+   const response=await fetch(url,{method:'POST',signal:control.signal,headers,body:new URLSearchParams(params)})
+   if(!response.ok)throw Error('aaPanel HTTP '+response.status+'. Refresh status before retrying.')
+   return await response.json()
+  }
+  let r:any=await Promise.race([send(),deadline])
+  if(typeof r==='string')r=JSON.parse(r)
+  if(r?.data?.ok!==undefined)r=r.data
+  if(!r?.ok)throw Error(r?.error||r?.msg||'Check aaPanel session.')
+  if(method==='bootstrap')setLanguage(r.data.language)
+  return r.data
+ }catch(e){
+  if(e instanceof Error&&!(e instanceof SyntaxError)&&e.name!=='AbortError')throw e
+  throw Error('Connection interrupted. Refresh status before retrying an action.')
+ }finally{clearTimeout(timer);controllers.delete(control)}
 }
 const app=createApp({render,setup(){
  const ext=ref(''),since=ref('');const boot=ref<any>({roots:[],history:[],services:[]}),job=ref<any>(null),tab=ref('home'),scope=ref('/'),modal=ref(''),err=ref(''),loading=ref(false),busy=ref(false),list=ref<any>({rows:[]}),detail=ref<any>(null),parent=ref(1),page=ref(0),sort=ref('size'),asc=ref(false),q=ref(''),minimum=ref(''),kind=ref(''),owner=ref(''),md=ref(''),copy=ref(''),stop=ref(false),wide=ref(false)
@@ -98,7 +118,7 @@ const app=createApp({render,setup(){
  }
  function poll(){
   clearTimeout(timer)
-  if(!active.value)return
+  if(disposed||!active.value)return
   let id=job.value.id
   timer=setTimeout(async()=>{try{let r=await api('job_status',{job:id});if(job.value?.id!==id)return;job.value=r
     if(!active.value){stop.value=false;boot.value=await api('bootstrap');latest();go('home');ux.send();if(['tree','files'].includes(tab.value))fetchRows()}
@@ -120,7 +140,7 @@ const app=createApp({render,setup(){
  const site=computed(()=>selected.value||matches.value[page.value*50])
  const rev=reactive(review(api,tab,job,fail,modal,active,r=>w.status(r)))
  const hist=historyTools(api,boot,job,rev,fail,go,tab,site)
- async function loadService(path='',offset=0){
+ async function loadService(path='',offset=0,restoreId=null){
   const n=++seq
   loading.value=true;svc.value=null;serviceNote.value='';selected.value=null;page.value=offset
   try{
@@ -128,7 +148,11 @@ const app=createApp({render,setup(){
    const data=await api(method,{job:job.value.id,path,page:offset,...(method==='compare'&&hist.chosen.length?{before:hist.chosen[0],after:hist.chosen[1]}:{})})
    if(n!==seq)return
    if(data.unavailable)serviceNote.value=data.unavailable
-   else svc.value=data
+   else {
+    svc.value=data
+    if(restoreId&&tab.value==='sites')selected.value=matches.value.find(x=>x.id===restoreId)||null
+    if(tab.value!=='compare'&&page.value*50>=matches.value.length)page.value=0
+   }
   }catch(e){if(n===seq)serviceNote.value=e.message||'Could not read data.'}
   finally{if(n===seq)loading.value=false}
  }
@@ -141,7 +165,20 @@ const app=createApp({render,setup(){
   async run(actionName){
    if(up.busy)return
    up.busy=actionName;up.error=''
-   try{up.data=await api('updates',{actionName,version:up.data?.latest||''})}
+   try{
+    const until=Date.now()+67000
+    up.data=await api('updates',{actionName,version:up.data?.latest||''})
+    const id=up.data.requestId
+    let delay=500
+    while(up.data.pending&&!disposed){
+     if(Date.now()>until)throw Error('Update status unknown. Refresh before retrying.')
+     await new Promise(resolve=>setTimeout(resolve,delay))
+     delay=Math.min(3000,delay+500)
+     if(disposed)return
+     up.data=await api('updates',{actionName:'status'})
+     if(up.data.requestId&&up.data.requestId!==id)throw Error('Another update started. Refresh status.')
+    }
+   }
    catch(e){up.error=e.message||'Update service unavailable. Refresh to check status.'}
    finally{up.busy=''}
   },
@@ -149,7 +186,7 @@ const app=createApp({render,setup(){
   async startup(){
    await up.run('startup')
    const data=up.data
-   if(!data?.available||data.mode!=='notify'||tab.value!=='home'||active.value||ux.running||ux.dialog||modal.value||busy.value)return
+   if(up.error||data?.error||disposed||!data?.available||data.mode!=='notify'||tab.value!=='home'||active.value||ux.running||ux.dialog||modal.value||busy.value)return
    try{if(Number(localStorage.getItem('diskpeek.later.'+data.latest))>Date.now())return}catch{}
    modal.value='update'
   },
@@ -166,7 +203,7 @@ const app=createApp({render,setup(){
  })
  watch(()=>tab.value==='settings'&&ux.section==='About DiskPeek',show=>{if(show)up.run('status')})
  const w=wizard(api,job,boot,ux,tab,go,bytes,modal)
- watch(()=>rev.data?.protected?.join('|')+'#'+rev.data?.later?.join('|'),(v,prev)=>{if(prev!=='undefined#undefined'&&v!=='undefined#undefined'&&w.ready&&w.current&&!ux.running)w.analyze(false,w.adv)})
+ watch(()=>rev.data?.protected?.join('|')+'#'+rev.data?.later?.join('|'),(v,prev)=>{if(prev!=='undefined#undefined'&&v!=='undefined#undefined'&&w.ready&&w.current&&!ux.running)w.analyze(false,true)})
  watch(()=>w.preview,(next,prev)=>{if(next){const origin=shadow.activeElement as HTMLElement;setTimeout(()=>{if(w.preview)el.querySelector<HTMLElement>('.details15 button')?.focus()},10);lastFocus=origin}else if(prev){const origin=lastFocus;setTimeout(()=>origin?.focus(),0)}})
  let lastFocus:HTMLElement|null=null
  const outside=ref(false),partFilter=ref(''),areaFilter=ref(''),moreMenu=ref(false),back=ref<any>(null)
@@ -185,17 +222,22 @@ const app=createApp({render,setup(){
    go('tree',true);parent.value=d.item.parent||1;page.value=d.folderPage||0;await fetchRows(id)
   }catch(e){if(n===seq)fail(e)}
  }
- const contexts=new Map()
+ const contexts=new Map(),services=new Map()
+ let source=''
+ const contextKey=(view)=>[job.value?.id,view,view==='compare'?hist.chosen.join(','):''].join(':')
+
  function go(t,skip=false){
-  if(t==='tips')t='areas'
   if(tab.value==='settings'&&t!=='settings'&&ux.dirty&&!window.confirm('Settings have not been saved. Discard changes?'))return
   if(tab.value==='settings'&&t!=='settings'&&ux.dirty)ux.discard()
   moreMenu.value=false;w.preview=null;if(t!=='wizard')w.pane=false
   if(t==='plan'){if(!w.current&&good.value&&!active.value){if(!window.confirm('Cleanup requires a different full scan. Switch from '+(job.value?.root||'/')+' · '+date(job.value?.created)+' to '+good.value.root+' · '+date(good.value.created)+'?'))return;job.value=good.value;go('home');setTimeout(()=>w.openPlan(),20);return}w.openPlan();return}
-  if(!skip&&['files','tree'].includes(tab.value)&&job.value){
-   contexts.set(tab.value,{j:job.value.id,parent:parent.value,outside:outside.value,area:areaFilter.value,part:partFilter.value,q:q.value,kind:kind.value,owner:owner.value,minimum:minimum.value,ext:ext.value,since:since.value,extra:extra.value,sort:sort.value,asc:asc.value,page:page.value,id:detail.value?.item?.id,top:el.querySelector('.results .scroll')?.scrollTop||0})
+  if(source===job.value?.id&&['sites','docker','compare'].includes(tab.value)){
+   services.set(contextKey(tab.value),{needle:needle.value,group:group.value,selected:selected.value?.id,page:page.value,path:svc.value?.path||'',image:hist.image})
   }
-  const saved=t==='files'&&tab.value==='tree'&&back.value?.j===job.value?.id?back.value:!skip&&contexts.get(t)?.j===job.value?.id?contexts.get(t):null
+  if(source===job.value?.id&&!skip&&['files','tree'].includes(tab.value)&&job.value){
+   contexts.set(contextKey(tab.value),{j:job.value.id,parent:parent.value,outside:outside.value,area:areaFilter.value,part:partFilter.value,q:q.value,kind:kind.value,owner:owner.value,minimum:minimum.value,ext:ext.value,since:since.value,extra:extra.value,sort:sort.value,asc:asc.value,page:page.value,id:detail.value?.item?.id,top:el.querySelector('.results .scroll')?.scrollTop||0})
+  }
+  const saved=t==='files'&&tab.value==='tree'&&back.value?.j===job.value?.id?back.value:!skip&&contexts.get(contextKey(t))?.j===job.value?.id?contexts.get(contextKey(t)):null
   if(t!=='tree')back.value=null
   ux.msg='';if(['settings','progress','quarantine','plan'].includes(t))ux.send()
   if(t==='home'&&rev.data&&rev.data.job!==job.value?.id)rev.data=null
@@ -205,7 +247,12 @@ const app=createApp({render,setup(){
   branches.value={};extra.value=false;areaFilter.value='';partFilter.value='';outside.value=false
   if(saved){parent.value=saved.parent||1;outside.value=saved.outside;areaFilter.value=saved.area;partFilter.value=saved.part||'';q.value=saved.q;kind.value=saved.kind;owner.value=saved.owner;minimum.value=saved.minimum;ext.value=saved.ext;since.value=saved.since;extra.value=saved.extra;sort.value=saved.sort;asc.value=saved.asc;page.value=saved.page;fetchRows(saved.id,saved.top)}
   else if(!skip&&(t==='tree'||t==='files'))fetchRows()
-  if(['sites','docker','compare'].includes(t))loadService()
+  source=job.value?.id
+  if(['sites','docker','compare'].includes(t)){
+   const memory=services.get(contextKey(t))
+   if(memory){needle.value=memory.needle;group.value=memory.group;if(t==='docker')hist.image=memory.image}
+   loadService(memory?.path||'',memory?.page||0,memory?.selected)
+  }
   el.querySelector('main')?.scrollTo(0,0)
  }
  async function fetchRows(target=0,top=-1){
@@ -263,11 +310,12 @@ const app=createApp({render,setup(){
   if(index<0||e.shiftKey&&index===0||!e.shiftKey&&index===items.length-1){e.preventDefault();items[e.shiftKey?items.length-1:0].focus()}
  })
  init().then(()=>{if(boot.value.roots.length)up.startup()})
- onUnmounted(()=>{shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
+ onUnmounted(()=>{disposed=true;controllers.forEach(c=>c.abort());shell.cleanup();clearTimeout(timer);clearTimeout(searchTimer)})
  return {...shell,up,tr,locale,direction,good,axis,w,plural,outside,partFilter,areaFilter,moreMenu,back,locate,trapImage,closeDetail,hist,privacy,reportBusy,format,output,ux,rev,svc,serviceNote,needle,group,siteOrder,selected,matches,site,loadService,days,extra,branches,navigation,series,chart,blocks,advice,visible,toggle,pick,signed,glyph,iconsFor,ext,since,boot,job,tab,scope,modal,err,loading,busy,list,detail,parent,page,sort,asc,q,minimum,kind,owner,md,copy,stop,bytes,num,date,state,colors,active,ready,disk,usage,pct,cats,init,start,cancel,go,fetchRows,filter,files,folder,show,ordering,preview,download,clipboard}
 }})
 app.component('Ico',(props:any)=>h(icons[props.n],{size:props.s||16,strokeWidth:1.9}))
 app.mount(el)
-const ob=new MutationObserver(()=>{if(!root.isConnected){ob.disconnect();app.unmount()}})
-window.addEventListener("pagehide",()=>{ob.disconnect();app.unmount()},{once:true})
+function destroy(){ob.disconnect();window.removeEventListener('pagehide',destroy);if(!disposed)app.unmount()}
+const ob=new MutationObserver(()=>{if(!root.isConnected)destroy()})
+window.addEventListener('pagehide',destroy,{once:true})
 ob.observe(document.body,{childList:true,subtree:true})

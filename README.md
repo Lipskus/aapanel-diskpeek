@@ -2,7 +2,7 @@
 <h1 align="center">DiskPeek for aaPanel</h1>
 <p align="center">Find what fills your server, inspect individual files and Docker images, and review every cleanup action before it runs.</p>
 <p align="center">
-  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip">Download DiskPeek 0.21.0</a></strong> ·
+  <strong><a href="https://github.com/Lipskus/aapanel-diskpeek/releases/latest/download/diskpeek.zip">Download DiskPeek 0.22.0</a></strong> ·
   <a href="#install-or-update">Installation</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="https://buycoffee.to/lipskus">☕ Buy me a coffee</a>
@@ -52,7 +52,7 @@ The updater requires outbound HTTPS to GitHub, a standard root-owned aaPanel ins
 
 ![Update preferences](docs/images/about.png)
 
-[Preview the startup prompt with a simulated future version](docs/images/update-prompt.png) · [Audit follow-up and validation limits](docs/releases/audit-0.21.md)
+[Preview the startup prompt with a simulated future version](docs/images/update-prompt.png) · [Audit follow-up and validation limits](docs/releases/audit-0.22.md)
 
 ## Panel integration
 

@@ -1,4 +1,4 @@
-exec(open('wizard_test.py').read().split('setup();j=scan()')[0])
+from fixture_wizard import *
 setup();j=scan()
 for priv in ('anon','smart','full'):
  r=api('report',privacy=priv,consent='LOCAL' if priv=='full' else '')

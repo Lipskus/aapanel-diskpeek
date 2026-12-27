@@ -74,37 +74,6 @@ def durable(e,path,doc):
 def protect(e,path):
     state=e.c.read(e.p('cleanup.json')) or {}
     return any(path==x or path.startswith(x.rstrip('/')+'/') for x in state.get('protected',[]))
-def source(e,row,opts):
-    path=row['path']
-    require(allowed(path) and not protect(e,path),'Protected path.')
-    require(not any(path==x or path.startswith(x+'/') for x in opts['exclude']),'Excluded path.')
-    require(row.get('action')=='Quarantine' and not row['dir'],'Action not permitted.')
-    with trusted(e,path) as fd:
-        s=os.stat(os.path.basename(path),dir_fd=fd,follow_symlinks=False)
-        require(stat.S_ISREG(s.st_mode) and stamp(s)==row['identity'] and s.st_nlink==1 and not (s.st_mode&0o7111),'Changed file, extra link or executable.')
-        require(s.st_mtime<time.time()-opts['minAge']*86400,'Too recent.')
-        require(s.st_dev==os.stat(private(e)).st_dev,'Private quarantine unavailable on this disk.')
-        require(row.get('baseline')==[stamp(s),parentstamp(fd)],'File or directory changed since scan. Rescan.')
-        return parentstamp(fd)
-def relocate(e,row,run,opts):
-    path=row['path'];name=os.path.basename(path);q=private(e)
-    require(row.get('parentIdentity')==source(e,row,opts),'Parent directory changed.')
-    _,_,opened,complete=module('diagnostics').processes()
-    require(complete and path not in opened,'Active file or incomplete process check.')
-    key=uuid.uuid4().hex;meta=os.path.join(q,key+'.json')
-    with trusted(e,path) as src:
-        dst=os.open(q,e.FLAGS)
-        try:
-            require(parentstamp(src)==row['parentIdentity'],'Directory replaced.')
-            s=os.stat(name,dir_fd=src,follow_symlinks=False)
-            require(stamp(s)==row['identity'],'File changed before move.')
-            rec=dict(id=key,run=run,path=path,parent=parentstamp(src),identity=stamp(s),size=s.st_blocks*512,uid=s.st_uid,gid=s.st_gid,mode=oct(stat.S_IMODE(s.st_mode)),mtime=s.st_mtime,ts=time.time(),state='pending')
-            durable(e,meta,rec)
-            move(src,name,dst,key)
-            moved=os.stat(key,dir_fd=dst,follow_symlinks=False)
-            require(stamp(moved)[:4]==stamp(s)[:4] and moved.st_nlink==1,'Quarantine manifest check required.')
-            rec.update(state='stored',identity=stamp(moved));durable(e,meta,rec)
-        finally:os.close(dst)
 def recover(e,key,action):
     require(re.fullmatch('[0-9a-f]{32}',key),'Unknown item.')
     q=private(e);meta=os.path.join(q,key+'.json');rec=e.c.read(meta)
@@ -141,17 +110,42 @@ def image_check(row,opts,manual=False):
     image=next((x for x in services.docker().get('images',[]) if x['fullId']==row['key']),None)
     eligible(row,image,opts,manual)
 def audit(e,title,detail,paths,results,job='',run=''):
-    with e.c.lock(e.p('review.lock')):
+    with e.c.lock(e.p('review.lock'),True):
         state=e.c.read(e.p('cleanup.json')) or dict(protected=[],later={},audit=[])
         if run and any(x.get('run')==run for x in state['audit']):return
         state['audit'].insert(0,dict(run=run,ts=time.time(),action=title,status=detail,actor='UID 1',job=job,paths=paths,results=results))
         state['audit']=state['audit'][:250];durable(e,e.p('cleanup.json'),state)
+def progress(e,task,index):
+    # A synced running record precedes each irreversible action. Preserve
+    # the complete initial plan and append only per-step changes.
+    row=task['steps'][index]
+    event=[task['id'],index,row['status'],row['ts'],row.get('result'),task['done'],task['current']]
+    with open(e.p('execution.progress'),'ab',buffering=0) as stream:
+        raw=(json.dumps(event)+'\n').encode()
+        if stream.write(raw)!=len(raw):raise OSError('Incomplete progress record')
+        os.fsync(stream.fileno())
+
+def replay(e,task):
+    if not task or task['state']!='running':return task
+    try:
+        with open(e.p('execution.progress'),'rb') as stream:
+            for line in stream:
+                if not line.endswith(b'\n'):break
+                key,i,status,ts,result,done,current=json.loads(line)
+                if key!=task['id']:continue
+                row=task['steps'][i]
+                row.update(status=status,ts=ts)
+                if result:row['result']=result
+                task.update(done=done,current=current)
+    except FileNotFoundError:pass
+    return task
+
 def taskstate(e):
-    t=e.c.read(e.p('execution.json'))
+    t=replay(e,e.c.read(e.p('execution.json')))
     if t and t['state'] in ('queued','running') and time.time()-t['created']>20:
         try:
             with e.c.lock(e.p('execution.lock'),False):
-                t=e.c.read(e.p('execution.json'))
+                t=replay(e,e.c.read(e.p('execution.json')))
                 if t['state'] in ('queued','running'):
                     t.update(state='interrupted',note='Check last action. No retry performed.')
                     durable(e,e.p('execution.json'),t)
@@ -227,8 +221,8 @@ def options(e,a):
     if new['schedule']:
         require(new['quick'] or new['full'],'Choose at least one scan type.')
         require(not(new['quick'] and new['full'] and new['at']==new['weekly']),'Use different scan times.')
-    if new['schedule'] or old['schedule']:schedule_file(new['schedule'])
-    with e.c.lock(e.p('review.lock')):
+    with e.c.lock(e.p('review.lock'),True):
+        if new['schedule'] or old['schedule']:schedule_file(new['schedule'])
         st=e.c.read(e.p('cleanup.json'))
         if st:
             st.pop('plans',None)

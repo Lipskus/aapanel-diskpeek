@@ -85,6 +85,21 @@ class AssetRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def fetch(url, limit):
+    # This function runs only in the standalone updater. Bound DNS, redirects
+    # and streaming together. Never interrupt the directory exchange.
+    import signal
+    def expired(*_):
+        raise TimeoutError('GitHub deadline')
+    previous=signal.signal(signal.SIGALRM,expired)
+    try:
+        signal.alarm(16)
+        return download(url,limit)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM,previous)
+
+
+def download(url, limit):
     req = urllib.request.Request(url, headers={'User-Agent': 'DiskPeek-updater', 'Accept': 'application/json' if url == API else 'application/octet-stream'})
     with urllib.request.build_opener(AssetRedirect()).open(req, timeout=7) as response:
         data = response.read(limit + 1)
@@ -188,7 +203,14 @@ def status(e):
     for folder in ROOT.parent.glob('.diskpeek-backup-*'):
         try:
             if folder.is_symlink() or not folder.is_dir() or folder.stat().st_uid!=os.geteuid():continue
-            entries=[Path(base)/name for base,_,names in os.walk(folder) for name in names]
+            # Never recursively walk arbitrary backup contents in aaPanel.
+            entries=[]
+            for base in (folder/'diskpeek',folder/'diskpeek'/'diskpeek_runtime'):
+                if base.is_symlink() or not base.is_dir():break
+                for item in base.iterdir():
+                    if len(entries)>=128:break
+                    if not item.is_symlink() and item.is_file():entries.append(item)
+            if len(backups)>=32:break
             backups.append(dict(path=str(folder),size=sum(p.lstat().st_blocks*512 for p in entries),ts=folder.stat().st_mtime))
         except OSError:continue
     result.update(backups=sorted(backups,key=lambda x:-x['ts']),backupBytes=sum(r['size'] for r in backups))
@@ -204,7 +226,7 @@ def handle(e, action, requested=''):
         if current['mode']!='notify' or time.time()-current.get('checked',0)<86400:return current
         action='check'
     if action in ('enable', 'disable','notify'):
-        with e.c.lock(e.p('api.lock')):
+        with e.c.lock(e.p('api.lock'),False):
             schedule(action == 'enable')
             e.c.write(e.p('update-mode.json'),dict(mode='notify' if action=='notify' else 'manual'))
         return status(e)
@@ -212,6 +234,7 @@ def handle(e, action, requested=''):
     with e.c.lock(e.p('update.lock'), False):
         result = e.c.read(e.p('updates.json')) or {}
         result.update(checked=int(time.time()), error='', latest='')
+        if action=='daily':result['lastAutomatic']=result['checked']
         try:
             target, url, digest = latest()
             result['latest'] = target
@@ -220,6 +243,8 @@ def handle(e, action, requested=''):
             if action != 'check' and version(target) > version(installed()):
                 result['backup'] = deploy(e, target, url, digest, action == 'daily')
                 result['updated'] = int(time.time())
+        except TimeoutError:
+            result['error']='GitHub timeout. Check DNS and outbound HTTPS.'
         except BlockingIOError:
             result['error'] = 'DiskPeek is busy. Try again later.'
         except ValueError as exc:
@@ -235,3 +260,48 @@ def daily(e):
         st = os.lstat(e.DATA)
         if stat.S_ISDIR(st.st_mode) and st.st_uid == 0 and not st.st_mode & 0o077:
             handle(e, 'daily')
+
+
+def public(e, action, requested=''):
+    """Only local, bounded work in aaPanel. One slot per server."""
+    require(action in ('status','startup','check','install','enable','disable','notify'), 'Unknown update action.')
+    path=e.p('update-job.json')
+    if action in ('enable','disable','notify'):
+        return handle(e,action)
+    with e.c.lock(e.p('update-submit.lock'),False):
+        task=e.c.read(path) or {}
+        current=status(e)
+        if task.get('pending'):
+            if 0 <= time.time()-task['started'] < 65:
+                return dict(current,pending=True,requestId=task['id'],operation=task['action'])
+            current['error']='Update worker stopped responding. Check installed version and cron before retrying.'
+        elif task.get('failure'):
+            current['error']=task['failure']
+        if action=='status' or (action=='startup' and (current['mode']!='notify' or time.time()-current.get('checked',0)<86400)):
+            return current
+        if action=='install':
+            require(current['available'] and requested==current['latest'], 'Check for updates again.')
+        key=os.urandom(16).hex()
+        e.c.write(path,dict(action='check' if action=='startup' else action,id=key,started=time.time(),pending=True,requested=requested if action=='install' else ''))
+        try:
+            e.ops.launch(e,'update_job',key)
+        except Exception:
+            e.c.write(path,dict(pending=False,failure='Cannot start the update worker. Check Python permissions.'))
+            raise
+        return dict(current,pending=True,requestId=key,operation=action)
+
+
+def worker(e,key):
+    path=e.p('update-job.json')
+    task=e.c.read(path) or {}
+    if task.get('id')!=key or not task.get('pending') or time.time()-task['started']>15:return
+    failure=''
+    try:
+        handle(e,task['action'],task['requested'])
+    except BlockingIOError:
+        failure='Another update is running. Refresh status later.'
+    except Exception:
+        failure='Update worker failed. Check permissions and installed version.'
+    with e.c.lock(e.p('update-submit.lock'),True):
+        if (e.c.read(path) or {}).get('id')==key:
+            e.c.write(path,dict(id=key,pending=False,failure=failure))

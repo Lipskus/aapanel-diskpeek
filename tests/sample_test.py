@@ -1,4 +1,4 @@
-exec(open('test.py').read().split('class H(')[0])
+from fixture_engine import *
 mod=base/'diskpeek_runtime/diagnostics.py'
 mod.write_text(mod.read_text().replace("('/var/log/','/www/wwwlogs/'","("+repr(str(f)+'/')+",'/www/wwwlogs/'"))
 (f/'logs/a.log').write_text('2026-10-10 00:01:01 Error PRIVATE\n2026-10-10 00:01:05 Warning PRIVATE')

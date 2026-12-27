@@ -35,6 +35,6 @@ export function historyTools(api,boot,job,rev,fail,go,tab,site){
  })
  watch(()=>site.value?.id,()=>{serial++;h.parts=null;h.loading=false})
  watch(()=>job.value?.id,()=>{h.pair=[]})
- watch(tab,()=>{h.image='';h.log='';h.onlyErrors=false})
+ watch(()=>job.value?.id,()=>{h.image='';h.log='';h.onlyErrors=false})
  return h
 }

@@ -1,4 +1,4 @@
-exec(open('wizard_test.py').read().split('setup();j=scan()')[0])
+from fixture_wizard import *
 import concurrent.futures,sqlite3
 svc=file.with_name('services.py')
 svc.write_text(svc.read_text()+"""
@@ -13,7 +13,11 @@ op('options',options=json.dumps(dict(enabled=True,root=str(f),protectedTags=['gu
 r=op('wiz_images');assert len(r['rows'])==2 and all(x['manual'] for x in r['rows']) and len(r['stats']['blockedImages'])==3
 one=r['rows'][0]
 def plan():return op('wiz_check',keys=json.dumps([one['token']]),fileIds='[]',mode='advanced',images='YES')['approval']
-with concurrent.futures.ThreadPoolExecutor(2) as pool:a,b=list(pool.map(lambda _:plan(),range(2)))
+def race(_):
+ return plugin.operations(types.SimpleNamespace(operation='wiz_check',job=j,keys=json.dumps([one['token']]),fileIds='[]',mode='advanced',images='YES'))
+with concurrent.futures.ThreadPoolExecutor(2) as pool:results=list(pool.map(race,range(2)))
+assert any(r['ok'] for r in results) and all(r['ok'] or r.get('code')=='busy' for r in results),results
+a,b=plan(),plan()
 args=dict(consent='YES',rebuild='YES',confirm='EXECUTE',local='CONFIRMED',localIds=json.dumps([one['key']]))
 assert [plugin.operations(types.SimpleNamespace(operation='wiz_run',job=j,approval=k,**dict(args,local='')))['ok'] for k in [a,b]]==[False,False]
 a=plan()
@@ -36,7 +40,10 @@ with sync_playwright() as pw:
  page.goto('http://127.0.0.1:%s'%srv.server_port)
  def click(t):page.get_by_text(t,exact=True).first.click()
  click('Review cleanup options')
- page.get_by_text('Add standard items').wait_for();click('Export')
+ page.get_by_text('Add standard items').wait_for()
+ click('Next files');page.get_by_text('File page 2',exact=False).wait_for()
+ click('Previous files');page.get_by_text('File page 1',exact=False).wait_for()
+ click('Export')
  with page.expect_download() as dl:click('Analysis · anonymous JSON')
  page.keyboard.press('Escape')
  data=json.loads(Path(dl.value.path()).read_text())
@@ -62,7 +69,12 @@ assert wait()['state']=='review' and older.exists()
 print('Damaged replacement blocked')
 state=tmp/'state'
 from diskpeek_runtime import common
-with common.lock(str(state/'execution.lock')):pass
+# Wait for the worker's final history sync before injecting a crash fixture.
+for attempt in range(100):
+ try:
+  with common.lock(str(state/'execution.lock')):break
+ except BlockingIOError:time.sleep(.02)
+else:raise AssertionError('Worker retained the execution lock')
 x=json.loads((state/'execution.json').read_text());x.update(state='running',created=time.time()-60)
 (state/'execution.json').write_text(json.dumps(x));assert op('status')['task']['state']=='interrupted'
 (state/(j+'.db')).write_bytes(b'bad database')

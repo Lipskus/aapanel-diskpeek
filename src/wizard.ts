@@ -25,6 +25,30 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
  const draftKey=()=> 'diskpeek18:'+job.value?.id
  const sum=rows=>rows.reduce((n,r)=>n+r.estimate,0)
  const w:any=reactive({
+  paged:false,moreFiles:false,cursor:0,offset:0,cursors:[0],exporting:false,exportError:'',paging:false,
+  async pageFiles(next){
+   if(w.paging||w.working||w.loading||w.approval)return
+   const gen=ticket
+   w.paging=true;w.error=''
+   try{
+    const from=next?w.cursor:w.cursors[w.cursors.length-2]
+    const result=await api('operations',{operation:'wiz_files',job:job.value.id,...w.policy,paged:'1',cursor:from,extended:'YES'})
+    if(dead||gen!==ticket)return
+    if(result.page.more&&result.page.cursor<=from)throw Error('Analysis stalled.')
+    const keep=w.rows.filter(r=>r.image||w.sel.includes(r.token))
+    const seen=new Set(result.rows.map(r=>r.token))
+    w.rows=[...keep.filter(r=>!seen.has(r.token)),...result.rows]
+    w.excluded=result.page.excluded;w.series=result.page.series||[]
+    w.cursor=result.page.cursor;w.moreFiles=result.page.more
+    if(next)w.cursors.push(from);else w.cursors.pop()
+    w.checked=result.page.checked;w.skipped=result.skipped;w.reasons=result.reasons;w.notes=result.notes
+    Object.assign(w.stats,result.stats)
+    w.snapshot=w.rows.slice();w.snapshotTime=Date.now()/1000
+    w.summary.eligibleFiles=sum(w.rows.filter(r=>!r.service&&!r.image))
+    w.summary.protectedFiles=Math.max(0,job.value.bytes-w.summary.eligibleFiles)
+    w.limit=100;w.whyLimit=60
+   }catch(e){w.error=e.message}finally{w.paging=false}
+  },
   excluded:[],checked:0,limit:100,whyLimit:60,local:'',localIds:[],health:null,repair:'',healthMsg:'',healthBusy:false,
   get candidates(){return Object.values(job.value?.survey?.patterns||{}).reduce((n:number,r:any)=>n+r[0],0) as number},
   get manual(){return w.chosen.filter(r=>r.manual)},
@@ -38,21 +62,45 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     if(repair)w.healthMsg='Damaged indexes isolated. Reopen the plugin and run a full scan.'}
    catch(e){w.healthMsg=e.message}finally{w.healthBusy=false}
   },
-  exportAnalysis(local=false){
+  async exportAnalysis(local=false){
+   if(w.exporting)return
    local=local===true
    if(local&&!window.confirm('This local report exposes image names and full IDs, dates, detected apps and container names. Keep it private. Continue?'))return
+   const exportTicket=ticket
+   let data=w
+   if(w.paged){
+    w.exporting=true
+    try{
+     const rows=w.rows.filter(r=>r.image),excluded=[],reasons={},notes=[]
+     let cursor=0,checked=0,skipped=0
+     for(;;){
+      const result=await api('operations',{operation:'wiz_files',job:job.value.id,...w.policy,paged:'1',cursor,extended:'YES'})
+      if(dead||ticket!==exportTicket)return
+      rows.push(...result.rows);excluded.push(...result.page.excluded);notes.push(...result.notes)
+      checked+=result.page.checked;skipped+=result.skipped
+      for(const [k,n] of Object.entries(result.reasons))reasons[k]=(reasons[k]||0)+Number(n)
+      if(!result.page.more)break
+      if(cursor>=result.page.cursor)throw Error('Export stalled.')
+      cursor=result.page.cursor
+     }
+     const fileCounts={eligible:rows.filter(r=>!r.service&&!r.image).length,protected:0,needed:0,unknown:0}
+     for(const r of excluded)fileCounts[r.status||'unknown']++
+     const eligibleFiles=sum(rows.filter(r=>!r.service&&!r.image))
+     data={rows,excluded,checked,skipped,notes,reasons,fileCounts,summary:{...w.summary,eligibleFiles,protectedFiles:Math.max(0,job.value.bytes-eligibleFiles)}}
+    }catch(e){w.exportError=e.message;return}finally{w.exporting=false}
+   }
    const selected=new Set(w.sel), stats=w.stats, safe=new Set(w.groups.filter(g=>g.safe).map(g=>g.id))
    const doc={version:__DP_VERSION__,utc:new Date().toISOString(),scanUTC:new Date(job.value.created*1000).toISOString(),mode:'unified',policy:{...w.policy},
-    fileCounts:w.fileCounts,privacy:local?'local-docker':'anonymous',checked:w.checked,candidates:w.candidates,skipped:w.skipped,reasons:w.reasons,summary:w.summary,selectedBytes:w.estimate,
+    fileCounts:data.fileCounts,privacy:local?'local-docker':'anonymous',checked:data.checked,candidates:w.candidates,skipped:data.skipped,reasons:data.reasons,summary:data.summary,selectedBytes:w.estimate,
     docker:{inventory:local?w.catalog:undefined,images:stats.images,unused:stats.unused,stopped:stats.stopped,buildBytes:stats.buildBytes,blocked:(stats.blockedImages||[]).map((r,i)=>({id:i+1,reason:r.why,size:r.size}))},
     growth:(stats.growth||[]).map(({id,delta,seconds})=>({id,delta,seconds})),
-    notes:w.notes.map(n=>n.startsWith('APT simulation')?n.split('automatic removal.')[0]+'automatic removal.':n),
-    rows:w.rows.map((r,i)=>({id:r.image?'image-'+(i+1):r.key,imageId:local&&r.image?r.key:undefined,group:r.group,origin:r.origin,manual:r.manual,mode:safe.has(r.group)?'safe':'advanced',action:r.action,size:r.size,otherDisk:!!r.otherDisk,estimate:r.otherDisk||r.service||r.image&&r.unique==null?null:r.estimate,selected:selected.has(r.token)})),
-    excluded:w.excluded.map(({key,group,size,why,status})=>({id:key,group,size,why,status}))}
+    notes:data.notes.map(n=>n.startsWith('APT simulation')?n.split('automatic removal.')[0]+'automatic removal.':n),
+    rows:data.rows.map((r,i)=>({id:r.image?'image-'+(i+1):r.key,imageId:local&&r.image?r.key:undefined,group:r.group,origin:r.origin,manual:r.manual,mode:safe.has(r.group)?'safe':'advanced',action:r.action,size:r.size,otherDisk:!!r.otherDisk,estimate:r.otherDisk||r.service||r.image&&r.unique==null?null:r.estimate,selected:selected.has(r.token)})),
+    excluded:data.excluded.map(({key,group,size,why,status})=>({id:key,group,size,why,status}))}
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));a.download='DiskPeek-'+job.value.id.slice(0,8)+(local?'-local-docker.json':'-analysis.json');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
   },
   policy:{days:90,backupDays:30,keep:3,journalDays:30},periods:[7,14,30,60,90,180,365],summary:{},
-  areaId:'',reasons:{},stats:{},step:1,adv:false,rows:[],sel:[],loading:false,working:false,error:'',notes:[],skipped:0,cap:null,phase:0,goal:0,focus:'apt',now:Date.now(),began:0,elapsed:0,approval:'',until:0,word:'',consent:false,restore:false,retention:false,rebuild:false,showAll:false,runId:'',target:0,ready:false,
+  areaId:'',reasons:{},stats:{},step:1,rows:[],sel:[],loading:false,working:false,error:'',notes:[],skipped:0,cap:null,phase:0,goal:0,focus:'apt',now:Date.now(),began:0,elapsed:0,approval:'',until:0,word:'',consent:false,restore:false,retention:false,rebuild:false,showAll:false,runId:'',target:0,ready:false,
   names:['Selection','Plan check','Result'],
   showEmpty:false,reviewFilter:'unknown',series:[],marks:[],
   get fileCounts(){
@@ -70,13 +118,12 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
    return Array.from(groups,([name,list])=>({name,list:list.sort((a,b)=>b.mtime-a.mtime),keep:list.filter(x=>!x.remove).length,remove:list.filter(x=>x.remove).length})).sort((a,b)=>b.remove-a.remove)
   },
   hintTitle(x){return ({history:'Saved tag',registry:'Repository',metadata:'Image metadata',weak:'Weak hint',unknown:'No data'})[x?.level]||'No data'},
-  get modeTotal(){return w.adv?w.estimate:sum(w.planned.filter(g=>g.safe).flatMap(g=>g.picked))},
+  get modeTotal(){return w.estimate},
   get nonEmpty(){return w.shown.filter(g=>g.rows.length||g.id==='docker'&&w.catalog.length)},
   get inactive(){return w.shown.filter(g=>!g.rows.length&&!(g.id==='docker'&&w.catalog.length))},
   get categories(){return w.showEmpty?[...w.nonEmpty,...w.inactive]:w.nonEmpty},
   pane:false,preview:null,mode:'all',search:'',extended:false,notice:'',draft:[],snapshot:[],snapshotTime:0,
   mark(r){w.marks=w.marks.some(x=>x.key===r.key)?w.marks.filter(x=>x.key!==r.key):[...w.marks,r]},
-  get hidden(){return !w.adv?w.planned.filter(g=>!g.safe).reduce((a,g)=>a+g.picked.length,0):0},
   get catalog(){const reasons=new Map((w.stats.blockedImages||[]).map(b=>[b.key,b.why]));return (w.stats.inventory||[]).map(x=>({...x,why:reasons.get(x.key)}))},
   get objects(){return w.focus==='docker'?w.catalog.filter(x=>w.mode==='all'||(w.mode==='blocked'?!!x.why:!x.why)).filter(x=>(x.path+x.key+(x.hint?.app||'')).toLowerCase().includes(w.search.toLowerCase())):[]},
   row(x){return x.fullId||x.image||x.refs!==undefined?w.rows.find(r=>r.image&&r.key===(x.fullId||x.key)):w.fileIndex.get(String(x.id))},
@@ -90,6 +137,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
    if(w.selected(r))return 'In plan'
    if(w.row(r))return 'Review required'
    const x=w.excludedIndex.get(String(r.id))
+   if(!x&&w.paged)return 'Not checked on this page'
    return x?({needed:'Needed',protected:'Protected',unknown:'Not checked'})[x.status]:r.action==='Overview'?'Manual':'Outside cleanup rules'
   },
   get risky(){return w.planned.some(g=>!g.safe)},
@@ -99,11 +147,14 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
   areaMode:'all',areaLimit:50,
   get areaRows(){return (w.areaMode==='skipped'?w.excluded:w.rows).filter(x=>x.area===w.area?.id)},
   areaView(){w.areaMode='all';w.areaLimit=50;setTimeout(()=>{const host=document.querySelector('#diskpeek02');if(host&&host.clientWidth<=980)host.shadowRoot?.querySelector('.areaDetail15')?.scrollIntoView({block:'start'})},30)},
+  imagePlan(x){
+   w.preview=null;w.choose(true,'docker');w.search=x.key
+  },
   inspect(id){w.focus=id;w.pane=true;w.search='';w.mode='all';w.limit=100;w.preview=null;w.reveal()},
   reveal(){setTimeout(()=>{const root=document.querySelector('#diskpeek02')?.shadowRoot||document;const node=root.querySelector<HTMLElement>('.pick10.focused');if(!node)return;const box=node.parentElement;if(box)box.scrollTop+=node.getBoundingClientRect().top-box.getBoundingClientRect().top-50
     const aside=root.querySelector<HTMLElement>('.pane15>.aside10')
     if(aside&&aside.offsetWidth&&(!node.offsetWidth||aside.getBoundingClientRect().top>window.innerHeight-180))aside.scrollIntoView({block:'start'})},50)},
-  choose(adv,focus=''){w.reset();w.adv=true;w.showEmpty=false;w.reviewFilter=w.fileCounts.unknown?'unknown':w.fileCounts.protected?'protected':w.fileCounts.needed?'needed':'eligible';w.focus=focus||w.nonEmpty[0]?.id||'apt';w.limit=100;w.search='';w.mode='all';w.pane=!!focus;w.move(2);w.reveal()},
+  choose(adv,focus=''){w.reset();w.showEmpty=false;w.reviewFilter=w.fileCounts.unknown?'unknown':w.fileCounts.protected?'protected':w.fileCounts.needed?'needed':'eligible';w.focus=focus||w.nonEmpty[0]?.id||'apt';w.limit=100;w.search='';w.mode='all';w.pane=!!focus;w.move(2);w.reveal()},
   openPlan(){if(ux.running)return w.resume();if(!w.current){modal.value='scan';return}w.analyze(true,true,w.planned[0]?.id||'')},
   get summaryRows(){return w.snapshot},
   get dashboardTotal(){return sum(w.snapshot)},
@@ -120,7 +171,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     if(!t)return []
     return Array.from(new Set(t.steps.map(r=>r.group))).map(id=>{
      const list=t.steps.filter(r=>r.group===id),count=list.filter(r=>r.status==='Done').length
-     const state=list.find(r=>['Checking','Checking','Running'].includes(r.status))?.status|| (count===list.length?'Done':list.some(r=>r.status==='Skipped')?'Skipped':'Pending')
+     const state=list.find(r=>['Checking','Running'].includes(r.status))?.status|| (count===list.length?'Done':list.some(r=>r.status==='Skipped')?'Skipped':'Pending')
      return {label:list[0].label,state,count,n:list.length}
     })
   },
@@ -136,58 +187,68 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     const reason=id==='docker'&&w.stats.images==null?(w.stats.dockerError||'Not checked · scan / first'):why||(id==='docker'?(w.stats.unused?'Deletion requirements not verified':'No confirmed unreferenced images'):id==='journal'?'No eligible archives':match?'Check limit reached or verification incomplete':'No matching files')
     return {match,reason,id,idx,icon,name,desc,a,b,note,rows,picked,value:sum(rows),safe:w.isStandard(id)}
   })},
-  get shown(){return w.groups.filter(g=>w.adv||g.safe)},
+  get shown(){return w.groups},
   get popular(){return w.groups.filter(g=>g.rows.length).sort((a,b)=>b.value-a.value).slice(0,4)},
   get item(){return w.groups.find(g=>g.id===w.focus)||w.groups[0]},
   get chosen(){const set=new Set(w.sel);return w.rows.filter(r=>set.has(r.token))},
   get total(){return sum(w.rows)},get safe(){return sum(w.rows.filter(r=>w.isStandard(r.group)))},
   get estimate(){return sum(w.chosen)},get left(){return Math.max(0,Math.ceil((w.until-w.now)/1000))},
-  isStandard(id){return !!boot.value.standard?.includes(id)},
+  isStandard(id){return boot.value.rules?.[id]?.standard??!!boot.value.standard?.includes(id)},
   get additions(){const keys=new Set(w.sel);return w.safeRows.filter(r=>!keys.has(r.token)).slice(0,Math.max(0,500-w.sel.length))},
   get exceptions(){return w.chosen.filter(r=>!w.isStandard(r.group)).length},
   get safeRows(){return w.rows.filter(r=>w.isStandard(r.group))},
   
   get planned(){return w.groups.filter(g=>g.picked.length)},
   get goalBytes(){return Math.round(Number(w.goal)*1073741824)||0},
-  get hasLogs(){return ['logs','panel','npm','dbarchive','journal'].some(k=>w.has(k))},
+  get hasLogs(){return w.chosen.some(r=>boot.value.rules?.[r.group]?.retention)},
   get areas(){return (job.value?.areas||[]).slice().sort((a,b)=>b.size-a.size)},
   get area(){return w.areas.find(x=>x.id===w.areaId)||w.areas[0]},
   get empty(){return w.ready&&!w.shown.some(g=>g.rows.length)},
-  get permitted(){return w.current&&w.ready&&!w.hidden&&w.sel.length&&w.sel.length===w.chosen.length&&!!w.approval&&w.localOK&&ux.data.options.enabled&&(w.risky||w.consent)&&(!w.has('backup')||w.restore)&&(!w.hasLogs||w.retention)&&(!w.tagged||w.rebuild)&&(!w.risky||w.word==='EXECUTE')&&w.left>0&&!w.working},
+  get permitted(){return w.current&&w.ready&&w.sel.length&&w.sel.length===w.chosen.length&&!!w.approval&&w.localOK&&ux.data.options.enabled&&(w.risky||w.consent)&&(!w.has('backup')||w.restore)&&(!w.hasLogs||w.retention)&&(!w.tagged||w.rebuild)&&(!w.risky||w.word==='EXECUTE')&&w.left>0&&!w.working},
   get done(){return w.task?.steps.filter(x=>x.status==='Done')||[]},
   get progress(){return w.task?Math.round(w.done.length*100/w.task.steps.length):0},
   get delta(){const t=w.task;return t?.before!=null&&(t.after??t.current)!=null?(t.after??t.current)-t.before:null},
   get time(){if(w.step===1&&!w.loading&&w.elapsed<1)return Math.max(1,Math.round(w.elapsed*1000))+' ms';const t=w.task;return w.clock(w.step<4?(w.loading?(w.now-w.began)/1000:w.elapsed):(t?.finished||w.now/1000)-(t?.created||w.now/1000))},
-  get title(){return ['','Checking cleanup options',w.adv?'Choose items to remove':'What can be safely removed?','Review cleanup plan','Cleaning up',w.task?.state==='done'?'Cleanup complete':ux.states[w.task?.state]][w.step]},
-  get subtitle(){return ['','Checking files, services and Docker images.',w.adv?'Select the items you want to remove.':'Choose individual items or all verified files.','Review each permanent action before confirming.','You can close the window. The task continues in the background.',w.task?.goal&&w.delta!=null?(w.delta>=w.task.goal?'Recovery target reached.':'Remaining to target '+bytes(w.task.goal-w.delta)+'.'):'Based on measured free space.'][w.step]},
+  get title(){return ['','Checking cleanup options','Choose items to remove','Review cleanup plan','Cleaning up',w.task?.state==='done'?'Cleanup complete':ux.states[w.task?.state]][w.step]},
+  get subtitle(){return ['','Checking files, services and Docker images.','Select the items you want to remove.','Review each permanent action before confirming.','You can close the window. The task continues in the background.',w.task?.goal&&w.delta!=null?(w.delta>=w.task.goal?'Recovery target reached.':'Remaining to target '+bytes(w.task.goal-w.delta)+'.'):'Based on measured free space.'][w.step]},
   sum,has:k=>w.chosen.some(r=>r.group===k),
   clock(n){n=Math.max(0,Math.floor(n));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')},
   measure(n){return n==null?'—':(n<0?'−':n>0?'+':'')+bytes(Math.abs(n))},
   reset(){w.local='';w.localIds=[];w.word='';w.restore=w.retention=w.rebuild=w.consent=false;w.approval='';w.until=0;w.error='';w.showAll=false},
   move(step){w.step=step;go('wizard');if(step===3)setTimeout(()=>document.querySelector('#diskpeek02')?.shadowRoot?.querySelector<HTMLElement>('.stage10-3 footer button')?.focus({preventScroll:true}),10)},
   async analyze(interactive=false,adv=false,focus='',force=false){
-   if(w.working)return
+   if(w.working||w.paging)return
    if(!w.current||ux.running){if(interactive){if(ux.running)w.resume();else modal.value='scan'}return}
    if(interactive&&!force&&w.ready&&w.extended){w.choose(adv,focus);return}
    if(w.ready)w.draft=w.chosen.slice()
    const token=++ticket,id=job.value.id
-   w.reset();w.checked=0;w.limit=100;w.whyLimit=60;w.series=[];w.excluded=[];w.adv=true;w.phase=0;w.rows=[];w.ready=false;w.notes=[];w.summary={};w.reasons={};w.stats={};w.skipped=0;w.loading=true;w.began=Date.now()
+   w.reset();w.paged=w.moreFiles=false;w.cursor=0;w.cursors=[0];w.exportError='';w.checked=0;w.limit=100;w.whyLimit=60;w.series=[];w.excluded=[];w.phase=0;w.rows=[];w.ready=false;w.notes=[];w.summary={};w.reasons={};w.stats={};w.skipped=0;w.loading=true;w.began=Date.now()
    if(interactive)w.move(1)
    try{
     for(const operation of ['wiz_files','wiz_images']){
-     let cursor=0
-     for(;;){
+     const cursor=0
       const result=await api('operations',{operation,job:id,...w.policy,paged:'1',cursor,extended:'YES'})
       if(dead||token!==ticket)return
       const page=result.page
       for(const [k,n] of Object.entries(result.reasons))w.reasons[k]=(w.reasons[k]||0)+Number(n)
       Object.assign(w.stats,result.stats);w.rows.push(...result.rows);w.skipped+=result.skipped;w.notes.push(...result.notes);w.cap=result.cap
       w.series.push(...(page.series||[]));w.excluded.push(...page.excluded);w.checked+=page.checked
-      if(!page.more)break
-      if(cursor>=page.cursor)throw Error('Analysis stalled.')
-      cursor=page.cursor
-     }
+      if(operation==='wiz_files'){w.cursor=page.cursor;w.paged=w.moreFiles=page.more}
      w.phase++
+    }
+    if(w.paged){
+     let ids=[]
+     try{ids=JSON.parse(sessionStorage.getItem(draftKey()+':ids')||'[]')}catch{}
+     if(w.draft.length)ids=w.draft.filter(r=>!r.service&&!r.image).map(r=>Number(r.key))
+     if(Array.isArray(ids)&&ids.length){
+      const extra=await api('operations',{operation:'wiz_files',job:id,...w.policy,paged:'1',restoreIds:JSON.stringify(ids.slice(0,500))})
+      if(dead||token!==ticket)return
+      const seen=new Set(w.rows.map(r=>r.token))
+      let saved=[]
+      try{saved=JSON.parse(sessionStorage.getItem(draftKey())||'[]')}catch{}
+      const allowed=new Set(w.draft.length?w.draft.map(r=>r.token):Array.isArray(saved)?saved:[])
+      w.rows.push(...extra.rows.filter(r=>allowed.has(r.token)&&!seen.has(r.token)))
+     }
     }
     const eligible=sum(w.rows.filter(r=>!r.image&&!r.service))
     w.summary={detected:job.value.bytes,eligibleFiles:eligible,protectedFiles:Math.max(0,job.value.bytes-eligible),dockerEstimate:sum(w.rows.filter(r=>r.image))}
@@ -208,7 +269,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
   cancel(){ticket++;w.loading=false;go('home')},
   toggle(g){w.focus=g.id;const set=new Set(g.rows.map(x=>x.token));w.sel=w.sel.filter(k=>!set.has(k));if(!g.picked.length)w.sel.push(...g.rows.filter(r=>!r.manual).slice(0,500-w.sel.length).map(r=>r.token))},
   async check(){
-   if(!w.ready||!w.current||w.working||w.hidden||!w.sel.length||w.chosen.length!==w.sel.length||w.sel.length>500)return
+   if(w.paging||!w.ready||!w.current||w.working||!w.sel.length||w.chosen.length!==w.sel.length||w.sel.length>500)return
    w.working=true;w.reset();w.notice=''
    const id=job.value.id,keys=JSON.stringify(w.sel)
    try{
@@ -231,8 +292,8 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
    if(!w.permitted||w.working)return
    w.working=true;w.error=''
    try{
-    const r=await api('operations',{operation:'wiz_run',local:w.manual.length&&w.localOK?'CONFIRMED':'',localIds:JSON.stringify(w.localIds.slice().sort()),job:job.value.id,approval:w.approval,goal:w.adv?Math.max(0,w.goalBytes):0,consent:'YES',confirm:w.risky?w.word:'EXECUTE',restore:w.restore?'YES':'',retention:w.retention?'YES':'',rebuild:w.rebuild||w.manual.length&&!w.tagged&&w.localOK?'YES':''})
-    try{sessionStorage.removeItem(draftKey())}catch{};ux.data.task=r.task;w.runId=r.task.id;w.ready=false;w.rows=[];w.sel=[];w.draft=[];w.snapshot=[];w.goal=0;w.reset();w.move(4);ux.send()
+    const r=await api('operations',{operation:'wiz_run',local:w.manual.length&&w.localOK?'CONFIRMED':'',localIds:JSON.stringify(w.localIds.slice().sort()),job:job.value.id,approval:w.approval,goal:Math.max(0,w.goalBytes),consent:'YES',confirm:w.risky?w.word:'EXECUTE',restore:w.restore?'YES':'',retention:w.retention?'YES':'',rebuild:w.rebuild||w.manual.length&&!w.tagged&&w.localOK?'YES':''})
+    try{sessionStorage.removeItem(draftKey());sessionStorage.removeItem(draftKey()+':ids')}catch{};ux.data.task=r.task;w.runId=r.task.id;w.ready=false;w.rows=[];w.sel=[];w.draft=[];w.snapshot=[];w.goal=0;w.reset();w.move(4);ux.send()
    }catch(e){
     const approval=w.approval
     w.approval='';w.error=e.message
@@ -243,7 +304,7 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
     }catch{w.error+=' Status unavailable. Check history before attempting another action.'}
    }finally{w.working=false}
   },
-  resume(){if(!w.task){go('progress');return}w.adv=true;w.runId=w.task.id;w.move(ux.running?4:5)},
+  resume(){if(!w.task){go('progress');return}w.runId=w.task.id;w.move(ux.running?4:5)},
   report(){
    const t=w.task
    const text=['DiskPeek '+__DP_VERSION__+' · '+t.id,'Result: '+ux.states[t.state],'Free before: '+bytes(t.before),'Free after: '+bytes(t.after),'Change: '+w.measure(w.delta),'Estimated recovery: '+bytes(w.sum(t.steps)),...t.steps.map((r,i)=>'Object '+(i+1)+' · '+r.label+' · '+r.action+' · '+r.status+' · size '+bytes(r.size)+' · estimate '+(r.otherDisk||r.service||r.image&&r.unique==null?'unknown':bytes(r.estimate)))].join('\n')
@@ -251,9 +312,9 @@ export function wizard(api,job,boot,ux,tab,go,bytes,modal){
   }
  })
  watch(()=>[job.value?.id,job.value?.state,boot.value.job?.id],()=>{ticket++;w.reset();w.ready=false;w.extended=false;w.loading=false;w.rows=[];w.snapshot=[];w.sel=[];w.draft=[];w.marks=[];w.notice='';w.goal=0;w.stats={};w.preview=null;w.pane=false;w.areaMode='all';if(w.current&&!ux.running)w.analyze()})
- watch(tab,(t,last)=>{if(['home','tips'].includes(t)&&!ux.running&&w.current&&(last==='settings'||!w.ready&&!w.loading))w.analyze();if(t!=='wizard'&&w.step===3)w.reset()})
+ watch(tab,(t,last)=>{if(t==='home'&&!ux.running&&w.current&&(last==='settings'||!w.ready&&!w.loading))w.analyze();if(t!=='wizard'&&w.step===3)w.reset()})
  watch(()=>ux.task?.state,()=>{if(w.task&&w.task.id===w.runId&&!ux.running&&tab.value==='wizard'&&w.step===4)w.move(5);if(!ux.running&&tab.value==='home'&&w.current)w.analyze()})
- watch(()=>w.sel.join(','),()=>{if(w.ready)try{sessionStorage.setItem(draftKey(),JSON.stringify(w.sel))}catch{};if(w.approval)w.reset()},{flush:'sync'})
+ watch(()=>w.sel.join(','),()=>{if(w.ready)try{sessionStorage.setItem(draftKey(),JSON.stringify(w.sel));sessionStorage.setItem(draftKey()+':ids',JSON.stringify(w.chosen.filter(r=>!r.service&&!r.image).map(r=>Number(r.key))))}catch{};if(w.approval)w.reset()},{flush:'sync'})
  watch(()=>JSON.stringify(ux.data.options),(_,old)=>{if(old&&w.ready&&!w.working&&!ux.running&&w.current){if(w.step===3)w.step=2;w.analyze(false,true)}})
  const timer=setInterval(()=>{w.now=Date.now()},1000)
  onUnmounted(()=>{dead=true;clearInterval(timer)})

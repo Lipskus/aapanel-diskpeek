@@ -18,6 +18,8 @@ def _dispatch(method, args):
         spec.loader.exec_module(api)
         result = api.handle(method, args)
         return dict(ok=True,data=result)
+    except BlockingIOError:
+        return dict(ok=False,error='DiskPeek is busy. Refresh status in a moment.',code='busy')
     except ValueError as exc:
         return dict(ok=False,error=str(exc)[:220])
     except Exception as exc:

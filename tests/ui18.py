@@ -1,4 +1,4 @@
-exec(open('wizard_test.py').read().split('setup();j=scan()')[0])
+from fixture_wizard import *
 exec('\n'.join(open('areas_test.py').read().splitlines()[1:3]))
 setup()
 add('var/lib/docker/overlay2/abc/diff/server.bin',b'0'*5000000)

@@ -119,7 +119,14 @@
     "Cleanup enabled": "Cleanup enabled",
     "Standard cleanup": "Standard cleanup",
     "Remind me tomorrow": "Remind me tomorrow",
-    "Local events": "Local events"
+    "Local events": "Local events",
+    "Last automatic check": "Last automatic check",
+    "Refresh status": "Refresh status",
+    "Checking GitHub in the background…": "Checking GitHub in the background…",
+    "Reading update settings…": "Reading update settings…",
+    "Next files": "Next files",
+    "Previous files": "Previous files",
+    "Update available": "Update available"
   },
   "de": {
     "Overview": "Übersicht",
@@ -241,7 +248,14 @@
     "Cleanup enabled": "Bereinigung aktiviert",
     "Standard cleanup": "Standardbereinigung",
     "Remind me tomorrow": "Morgen erinnern",
-    "Local events": "Lokale Ereignisse"
+    "Local events": "Lokale Ereignisse",
+    "Last automatic check": "Letzte automatische Prüfung",
+    "Refresh status": "Status aktualisieren",
+    "Checking GitHub in the background…": "GitHub wird im Hintergrund geprüft…",
+    "Reading update settings…": "Update-Einstellungen werden gelesen…",
+    "Next files": "Nächste Dateien",
+    "Previous files": "Vorherige Dateien",
+    "Update available": "Update verfügbar"
   },
   "fra": {
     "Overview": "Aperçu",
@@ -363,7 +377,14 @@
     "Cleanup enabled": "Nettoyage activé",
     "Standard cleanup": "Nettoyage standard",
     "Remind me tomorrow": "Me le rappeler demain",
-    "Local events": "Événements locaux"
+    "Local events": "Événements locaux",
+    "Last automatic check": "Dernière vérification automatique",
+    "Refresh status": "Actualiser le statut",
+    "Checking GitHub in the background…": "Vérification de GitHub en arrière-plan…",
+    "Reading update settings…": "Lecture des paramètres de mise à jour…",
+    "Next files": "Fichiers suivants",
+    "Previous files": "Fichiers précédents",
+    "Update available": "Mise à jour disponible"
   },
   "spa": {
     "Overview": "Resumen",
@@ -485,7 +506,14 @@
     "Cleanup enabled": "Limpieza activada",
     "Standard cleanup": "Limpieza estándar",
     "Remind me tomorrow": "Recordar mañana",
-    "Local events": "Eventos locales"
+    "Local events": "Eventos locales",
+    "Last automatic check": "Última comprobación automática",
+    "Refresh status": "Actualizar estado",
+    "Checking GitHub in the background…": "Comprobando GitHub en segundo plano…",
+    "Reading update settings…": "Leyendo configuración de actualizaciones…",
+    "Next files": "Archivos siguientes",
+    "Previous files": "Archivos anteriores",
+    "Update available": "Actualización disponible"
   },
   "pt": {
     "Overview": "Visão geral",
@@ -607,7 +635,14 @@
     "Cleanup enabled": "Limpeza ativada",
     "Standard cleanup": "Limpeza padrão",
     "Remind me tomorrow": "Lembrar amanhã",
-    "Local events": "Eventos locais"
+    "Local events": "Eventos locais",
+    "Last automatic check": "Última verificação automática",
+    "Refresh status": "Atualizar estado",
+    "Checking GitHub in the background…": "Verificando o GitHub em segundo plano…",
+    "Reading update settings…": "Lendo configurações de atualização…",
+    "Next files": "Próximos arquivos",
+    "Previous files": "Arquivos anteriores",
+    "Update available": "Atualização disponível"
   },
   "vie": {
     "Overview": "Tổng quan",
@@ -729,7 +764,14 @@
     "Cleanup enabled": "Bật dọn dẹp",
     "Standard cleanup": "Dọn dẹp tiêu chuẩn",
     "Remind me tomorrow": "Nhắc lại ngày mai",
-    "Local events": "Sự kiện cục bộ"
+    "Local events": "Sự kiện cục bộ",
+    "Last automatic check": "Lần kiểm tra tự động gần nhất",
+    "Refresh status": "Làm mới trạng thái",
+    "Checking GitHub in the background…": "Đang kiểm tra GitHub trong nền…",
+    "Reading update settings…": "Đang đọc cài đặt cập nhật…",
+    "Next files": "Tệp tiếp theo",
+    "Previous files": "Tệp trước",
+    "Update available": "Có bản cập nhật"
   },
   "ind": {
     "Overview": "Ringkasan",
@@ -851,7 +893,14 @@
     "Cleanup enabled": "Pembersihan aktif",
     "Standard cleanup": "Pembersihan standar",
     "Remind me tomorrow": "Ingatkan besok",
-    "Local events": "Peristiwa lokal"
+    "Local events": "Peristiwa lokal",
+    "Last automatic check": "Pemeriksaan otomatis terakhir",
+    "Refresh status": "Perbarui status",
+    "Checking GitHub in the background…": "Memeriksa GitHub di latar belakang…",
+    "Reading update settings…": "Membaca pengaturan pembaruan…",
+    "Next files": "Berkas berikutnya",
+    "Previous files": "Berkas sebelumnya",
+    "Update available": "Pembaruan tersedia"
   },
   "ru": {
     "Overview": "Обзор",
@@ -973,7 +1022,14 @@
     "Cleanup enabled": "Очистка включена",
     "Standard cleanup": "Стандартная очистка",
     "Remind me tomorrow": "Напомнить завтра",
-    "Local events": "Локальные события"
+    "Local events": "Локальные события",
+    "Last automatic check": "Последняя автоматическая проверка",
+    "Refresh status": "Обновить статус",
+    "Checking GitHub in the background…": "Проверка GitHub в фоновом режиме…",
+    "Reading update settings…": "Чтение настроек обновлений…",
+    "Next files": "Следующие файлы",
+    "Previous files": "Предыдущие файлы",
+    "Update available": "Доступно обновление"
   },
   "kor": {
     "Overview": "개요",
@@ -1095,7 +1151,14 @@
     "Cleanup enabled": "정리 활성화",
     "Standard cleanup": "기본 정리",
     "Remind me tomorrow": "내일 알림",
-    "Local events": "로컬 이벤트"
+    "Local events": "로컬 이벤트",
+    "Last automatic check": "마지막 자동 확인",
+    "Refresh status": "상태 새로 고침",
+    "Checking GitHub in the background…": "백그라운드에서 GitHub 확인 중…",
+    "Reading update settings…": "업데이트 설정 읽는 중…",
+    "Next files": "다음 파일",
+    "Previous files": "이전 파일",
+    "Update available": "업데이트 가능"
   },
   "uk": {
     "Overview": "Огляд",
@@ -1217,7 +1280,14 @@
     "Cleanup enabled": "Очищення ввімкнено",
     "Standard cleanup": "Стандартне очищення",
     "Remind me tomorrow": "Нагадати завтра",
-    "Local events": "Локальні події"
+    "Local events": "Локальні події",
+    "Last automatic check": "Остання автоматична перевірка",
+    "Refresh status": "Оновити стан",
+    "Checking GitHub in the background…": "Перевірка GitHub у фоновому режимі…",
+    "Reading update settings…": "Читання налаштувань оновлення…",
+    "Next files": "Наступні файли",
+    "Previous files": "Попередні файли",
+    "Update available": "Доступне оновлення"
   },
   "it": {
     "Overview": "Panoramica",
@@ -1339,7 +1409,14 @@
     "Cleanup enabled": "Pulizia attivata",
     "Standard cleanup": "Pulizia standard",
     "Remind me tomorrow": "Ricordamelo domani",
-    "Local events": "Eventi locali"
+    "Local events": "Eventi locali",
+    "Last automatic check": "Ultimo controllo automatico",
+    "Refresh status": "Aggiorna stato",
+    "Checking GitHub in the background…": "Controllo di GitHub in background…",
+    "Reading update settings…": "Lettura impostazioni di aggiornamento…",
+    "Next files": "File successivi",
+    "Previous files": "File precedenti",
+    "Update available": "Aggiornamento disponibile"
   },
   "tur": {
     "Overview": "Genel bakış",
@@ -1461,7 +1538,14 @@
     "Cleanup enabled": "Temizleme açık",
     "Standard cleanup": "Standart temizleme",
     "Remind me tomorrow": "Yarın hatırlat",
-    "Local events": "Yerel olaylar"
+    "Local events": "Yerel olaylar",
+    "Last automatic check": "Son otomatik kontrol",
+    "Refresh status": "Durumu yenile",
+    "Checking GitHub in the background…": "GitHub arka planda kontrol ediliyor…",
+    "Reading update settings…": "Güncelleme ayarları okunuyor…",
+    "Next files": "Sonraki dosyalar",
+    "Previous files": "Önceki dosyalar",
+    "Update available": "Güncelleme mevcut"
   },
   "zh": {
     "Overview": "概览",
@@ -1583,7 +1667,14 @@
     "Cleanup enabled": "清理已启用",
     "Standard cleanup": "标准清理",
     "Remind me tomorrow": "明天提醒",
-    "Local events": "本地事件"
+    "Local events": "本地事件",
+    "Last automatic check": "上次自动检查",
+    "Refresh status": "刷新状态",
+    "Checking GitHub in the background…": "正在后台检查 GitHub…",
+    "Reading update settings…": "正在读取更新设置…",
+    "Next files": "下一批文件",
+    "Previous files": "上一批文件",
+    "Update available": "有可用更新"
   },
   "cht": {
     "Overview": "概覽",
@@ -1705,7 +1796,14 @@
     "Cleanup enabled": "清理已啟用",
     "Standard cleanup": "標準清理",
     "Remind me tomorrow": "明天提醒",
-    "Local events": "本機事件"
+    "Local events": "本機事件",
+    "Last automatic check": "上次自動檢查",
+    "Refresh status": "重新整理狀態",
+    "Checking GitHub in the background…": "正在背景檢查 GitHub…",
+    "Reading update settings…": "正在讀取更新設定…",
+    "Next files": "下一批檔案",
+    "Previous files": "上一批檔案",
+    "Update available": "有可用更新"
   },
   "fa": {
     "Overview": "نمای کلی",
@@ -1827,7 +1925,14 @@
     "Cleanup enabled": "پاک‌سازی فعال",
     "Standard cleanup": "پاک‌سازی استاندارد",
     "Remind me tomorrow": "فردا یادآوری کن",
-    "Local events": "رویدادهای محلی"
+    "Local events": "رویدادهای محلی",
+    "Last automatic check": "آخرین بررسی خودکار",
+    "Refresh status": "تازه‌سازی وضعیت",
+    "Checking GitHub in the background…": "بررسی GitHub در پس‌زمینه…",
+    "Reading update settings…": "خواندن تنظیمات به‌روزرسانی…",
+    "Next files": "فایل‌های بعدی",
+    "Previous files": "فایل‌های قبلی",
+    "Update available": "به‌روزرسانی موجود است"
   },
   "ar": {
     "Overview": "نظرة عامة",
@@ -1949,7 +2054,14 @@
     "Cleanup enabled": "التنظيف مفعّل",
     "Standard cleanup": "التنظيف القياسي",
     "Remind me tomorrow": "ذكّرني غدًا",
-    "Local events": "أحداث محلية"
+    "Local events": "أحداث محلية",
+    "Last automatic check": "آخر فحص تلقائي",
+    "Refresh status": "تحديث الحالة",
+    "Checking GitHub in the background…": "جارٍ فحص GitHub في الخلفية…",
+    "Reading update settings…": "جارٍ قراءة إعدادات التحديث…",
+    "Next files": "الملفات التالية",
+    "Previous files": "الملفات السابقة",
+    "Update available": "يتوفر تحديث"
   },
   "lo": {
     "Overview": "ພາບລວມ",
@@ -2071,6 +2183,13 @@
     "Cleanup enabled": "ເປີດການລ້າງ",
     "Standard cleanup": "ລ້າງແບບມາດຕະຖານ",
     "Remind me tomorrow": "ເຕືອນມື້ອື່ນ",
-    "Local events": "ເຫດການພາຍໃນ"
+    "Local events": "ເຫດການພາຍໃນ",
+    "Last automatic check": "ການກວດອັດຕະໂນມັດຄັ້ງຫຼ້າສຸດ",
+    "Refresh status": "ໂຫຼດສະຖານະຄືນ",
+    "Checking GitHub in the background…": "ກຳລັງກວດ GitHub ໃນພື້ນຫຼັງ…",
+    "Reading update settings…": "ກຳລັງອ່ານການຕັ້ງຄ່າອັບເດດ…",
+    "Next files": "ໄຟລ໌ຖັດໄປ",
+    "Previous files": "ໄຟລ໌ກ່ອນໜ້າ",
+    "Update available": "ມີອັບເດດ"
   }
 }

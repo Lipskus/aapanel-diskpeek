@@ -1,4 +1,4 @@
-exec(open('wizard_test.py').read().split('setup();j=scan()')[0])
+from fixture_wizard import *
 p=file.with_name('areas.py')
 p.write_text(p.read_text().replace('    x=path.lower();',f'    if path.startswith({str(f)!r}+"/"):path=path[{len(str(f))}:]\n    x=path.lower();'))
 import importlib.util

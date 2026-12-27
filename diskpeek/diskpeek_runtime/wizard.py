@@ -146,9 +146,6 @@ def check_file(e,r,opts,opened,pkgs,remove=False,state=None):
     require(path not in opened,'File open by a process.')
     require(not any(path==x or path.startswith(x.rstrip('/')+'/') for x in opts['exclude']+state.get('protected',[])),'Protected or excluded path.')
     require(not any(t>time.time() and (path==key or path.startswith(key.rstrip('/')+'/')) for key,t in state.get('later',{}).items()),'Deferred until later.')
-    if k=='hold':
-        r['parentIdentity']=ops.source(e,r,opts)
-        return
     require(k==kind(path) and k,'Unknown rule.')
     _,pattern,age=next(z for z in RULES if z[0]==k)
     policy=r.get('policy',{})
@@ -227,7 +224,7 @@ def files(e,j,opts,reasons=None,policy=None,page=None,ids=None):
                 matched=next(pattern for group,pattern,_ in RULES if group=='backup').fullmatch(path)
                 if matched:
                     page.setdefault('series',[]).append(dict(key=str(x['id']),path=path,mtime=x['mtime'],size=x['size'],series=os.path.join(os.path.dirname(path),matched[1]+'….'+matched[2])))
-            r=dict(key=str(x['id']),path=path,group=k,size=x['size'],estimate=0 if k=='hold' else x['size'],baseline=baseline,identity=baseline[0],dir=False,action='Quarantine' if k=='hold' else 'Delete',label=LABELS.get(k,'Other'))
+            r=dict(key=str(x['id']),path=path,group=k,size=x['size'],estimate=x['size'],baseline=baseline,identity=baseline[0],dir=False,action='Delete',label=LABELS.get(k,'Other'))
             if k in LOGS or k=='backup':r['policy']=policy or dict(days=90,keep=3,backupDays=30,journalDays=30)
             try:
                 require(not issue,issue)
@@ -296,7 +293,10 @@ def handle(e,j,a,inventory=None):
     if op in ('wiz_files','wiz_images'):
         reasons={};stats={}
         page=dict(cursor=max(0,int(a('cursor','0'))),checked=0,more=False,excluded=[])
-        rows,skipped,notes=files(e,j,opts,reasons,policy,page if a('paged')=='1' else None) if op=='wiz_files' else images(e,j,opts,stats)
+        restore=json.loads(a('restoreIds','null'))
+        if restore is not None:
+            require(isinstance(restore,list) and 1<=len(restore)<=500 and all(type(i)==int and 0<i<2**62 for i in restore),'Invalid draft.')
+        rows,skipped,notes=files(e,j,opts,reasons,policy,page if a('paged')=='1' and restore is None else None,ids=restore) if op=='wiz_files' else images(e,j,opts,stats)
         
         if op=='wiz_files' and a('extended')=='YES' and not page['more']:
             if j['root']=='/':notes.append(e.areas.packages(True))
@@ -332,12 +332,12 @@ def handle(e,j,a,inventory=None):
         require(not missing,'Changed plan items no. '+', '.join(missing[:10])+'. Analyze again and check selection.')
         advanced=any(r['group'] not in SAFE for r in steps)
         steps.sort(key=lambda r:ORDER.index(r['group']))
-        doc=dict(schema=21,id=uuid.uuid4().hex,job=j['id'],advanced=advanced,steps=steps,until=time.time()+900,options=digest(opts),policy=policy)
+        doc=dict(schema=22,id=uuid.uuid4().hex,job=j['id'],advanced=advanced,steps=steps,until=time.time()+900,options=digest(opts),policy=policy)
         ops.durable(e,path,doc)
         return dict(approval=doc['id'],ttl=900,cap=cap)
     require(op=='wiz_run','Unknown action.')
     d=e.c.read(path)
-    require(d and d.get('schema')==21 and d['id']==a('approval') and d['job']==j['id'] and d['until']>time.time() and d['options']==digest(opts),'Plan expired. Check again.')
+    require(d and d.get('schema')==22 and d['id']==a('approval') and d['job']==j['id'] and d['until']>time.time() and d['options']==digest(opts),'Plan expired. Check again.')
     require(opts['enabled'] and a('confirm')=='EXECUTE' and a('consent')=='YES','Enable writes and confirm actions.')
     groups={r['group'] for r in d['steps']}
     require('docker' not in groups or a('rebuild')=='YES','Confirm image recovery.')
@@ -357,22 +357,23 @@ def handle(e,j,a,inventory=None):
 def worker(e,task):
     ops=e.ops;dst=e.p('execution.json');steps=task['steps']
     task.update(state='running',started=time.time(),done=0)
+    with open(e.p('execution.progress'),'wb'):pass
     ops.durable(e,dst,task)
     def halted():return os.path.exists(e.p(task['id']+'.halt'))
     try:
         require(task['until']>time.time(),'Checks expired before execution started.')
         cap=capacity(e,task)
         task.update(before=cap['free'],total=cap['total'],current=cap['free'])
-        for r in steps:
+        ops.durable(e,dst,task)
+        for index,r in enumerate(steps):
             if halted():break
             r.update(status='Checking',ts=time.time())
-            ops.durable(e,dst,task)
             opts=ops.cfg(e)
             require(opts['enabled'] and not e.emergency(),'Writes disabled or insufficient index space.')
             capacity(e,task)
             k=r['group']
             r.update(status='Running')
-            ops.durable(e,dst,task)
+            ops.progress(e,task,index)
             require(k not in ('hold','rotate','build','pyc'),'Retired action.')
             if k=='journal':
                 r['result']=ops.module('maintenance').perform(e,task,r,opts)
@@ -388,7 +389,7 @@ def worker(e,task):
             task['done']+=1
             r.update(status='Done',ts=time.time())
             task.update(current=capacity(e,task)['free'])
-            ops.durable(e,dst,task)
+            ops.progress(e,task,index)
         task['state']='stopped' if task['done']<len(steps) else 'done'
     except Exception as exc:
         task.update(state='review',note=str(exc) if isinstance(exc,ValueError) else 'Review required · '+type(exc).__name__)

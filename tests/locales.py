@@ -1,4 +1,4 @@
-exec(open('wizard_test.py').read().split('setup();j=scan()')[0])
+from fixture_wizard import *
 from diskpeek_runtime.locale_panel import language,CODES
 settings=tmp/'settings.json'
 settings.write_text('{"default":"fra"}')

@@ -1,4 +1,5 @@
 <div class="w10" v-if="tab==='home'">
+<div class="note" v-if="w.ready&&w.paged">Partial analysis · {{w.checked}} files checked on this page. Open cleanup to review more pages. Selected items are retained.</div>
 <div class="hero">
 <div><h2><Ico n="Brush" :s="23"/>{{tr('Selected')}}</h2>
 <button class="plain big" :disabled="!w.ready||ux.running" @click="w.analyze(true,true)">{{w.ready&&!ux.running?bytes(w.estimate):ux.running?'In progress':w.loading?'Analysis…':'—'}}</button>

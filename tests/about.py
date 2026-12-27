@@ -1,4 +1,4 @@
-exec(open('wizard_test.py').read().split('setup();j=scan()')[0])
+from fixture_wizard import *
 setup()
 api('operations',operation='options',options=json.dumps(dict(root=str(f))))
 assert not api('updates',actionName='status')['available']
@@ -21,7 +21,7 @@ with sync_playwright() as pw:
   if 's=updates' not in r.request.url:return r.continue_()
   action=urllib.parse.parse_qs(r.request.post_data)['actionName'][0]
   calls.append(action)
-  r.fulfill(json={'ok':True,'data':dict(current='0.21.0',mode={'enable':'auto','disable':'manual'}.get(action,'notify'),enabled=action=='enable',available=action in ('startup','check'),latest='0.22.0' if action in ('startup','check') else '0.21.0',checked=1798374312)})
+  r.fulfill(json={'ok':True,'data':dict(current='0.22.0',mode={'enable':'auto','disable':'manual'}.get(action,'notify'),enabled=action=='enable',available=action in ('startup','check'),latest='0.23.0' if action in ('startup','check') else '0.22.0',checked=1798374312)})
  page.route('**/plugin?**',route)
  page.goto('http://127.0.0.1:%s'%srv.server_port)
  page.evaluate("document.documentElement.className='dark'")
@@ -53,6 +53,14 @@ with sync_playwright() as pw:
  assert calls[-3:]==['enable','disable','check'],calls
  page.set_viewport_size({'width':420,'height':800})
  assert page.locator('.about20').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+ # Simulate a host jQuery transport which ignores its own timeout.
+ page.evaluate("window.jQuery={ajax:()=>new Promise(()=>{})}")
+ page.get_by_text('Check for updates').click()
+ page.get_by_text('Request timed out.',exact=False).wait_for(timeout=7500)
+ assert mode('Manual').is_enabled()
+ page.evaluate("delete window.jQuery")
+ page.get_by_text('Refresh status').click()
+ page.locator('.modes21 .sel').filter(has_text='Ask on startup').wait_for()
  assert not errors,errors
  b.close()
 srv.shutdown()

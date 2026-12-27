@@ -1,4 +1,4 @@
-exec(open('test.py').read().split('class H(')[0])
+from fixture_engine import *
 def run():
  j=api('start_scan',root=str(f))
  for _ in range(100):

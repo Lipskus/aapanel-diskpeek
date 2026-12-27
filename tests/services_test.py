@@ -1,4 +1,4 @@
-exec(open('test.py').read().split('with sync_playwright()')[0])
+from fixture_http import *
 import socket,sqlite3
 mod=base/'diskpeek_runtime/services.py'
 mod.write_text(mod.read_text().replace("PANEL='/www/server/panel/data'","PANEL="+repr(str(tmp))).replace("SOCKET='/var/run/docker.sock'","SOCKET="+repr(str(tmp/'docker.sock'))))

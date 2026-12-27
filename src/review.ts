@@ -2,7 +2,7 @@ import {locale} from './i18n'
 import {ref,computed,onUnmounted} from 'vue'
 export function review(api,tab,job,fail,modal,active,status){
  const sections=[['sites','Sites','Globe'],['docker','Docker','Container'],['panel','aaPanel','PanelsTopLeft'],['web','PHP and web','File'],['data','Databases and Redis','Database'],['system','System','Monitor'],['logs','Logs','ScrollText'],['backup','Backups','Archive']]
- const names={panel:'aaPanel data',web:'PHP and web servers',data:'Databases and Redis',system:'Operating system',logs:'Server logs',backup:'Backups',tips:'Smart cleanup'}
+ const names={panel:'aaPanel data',web:'PHP and web servers',data:'Databases and Redis',system:'Operating system',logs:'Server logs',backup:'Backups'}
  const data=ref<any>(null),loading=ref(false),message=ref(''),filter=ref(''),risk=ref(''),service=ref(''),chosen=ref(''),monitor=ref<any>(null),idx=ref(0),confirm=ref(false),time=ref(Date.now()/1000),logIndex=ref(0)
  const clock=setInterval(()=>time.value=Date.now()/1000,1000)
  onUnmounted(()=>clearInterval(clock))
@@ -11,7 +11,6 @@ export function review(api,tab,job,fail,modal,active,status){
  const rows=computed<any[]>(()=>{
   if(!data.value)return []
   const a=data.value.groups
-  if(tab.value==='tips')return Object.values(a).flat().filter((r:any)=>!r.deferred).sort((a:any,b:any)=>Number(!!b.action)-Number(!!a.action)||b.size-a.size)
   return a[tab.value]||[]
  })
  const filtered=computed(()=>rows.value.filter(r=>(!risk.value||status(r)===risk.value)&&(!service.value||r.service===service.value)&&[r.label,r.service,r.path,r.action].join(' ').toLowerCase().includes(filter.value.toLowerCase())))
@@ -34,8 +33,17 @@ export function review(api,tab,job,fail,modal,active,status){
   }catch(e){if(serial===n)message.value=e.message||'Could not connect to panel.'}
   finally{if(serial===n)loading.value=false}
  }
+ const memory=new Map()
+ let lastKey=''
  function enter(t){
+  if(lastKey)memory.set(lastKey,[filter.value,risk.value,service.value,chosen.value,idx.value,logIndex.value])
+  lastKey=pages.includes(t)?job.value?.id+':'+t:''
+
   serial++;loading.value=false;message.value='';filter.value=risk.value=service.value=chosen.value='';idx.value=logIndex.value=0;confirm.value=false;monitor.value=null;sample.value=null
+  if(memory.has(lastKey)){
+   const [q,r,s,k,i,l]=memory.get(lastKey)
+   filter.value=q;risk.value=r;service.value=s;chosen.value=k;idx.value=i;logIndex.value=l
+  }
   if(pages.includes(t)&&!active.value)send()
  }
  return {sample,sections,names,pages,data,loading,message,filter,risk,service,chosen,monitor,idx,confirm,logIndex,rows,filtered,current,processes,topSize,total,send,enter}

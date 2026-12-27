@@ -1,4 +1,4 @@
-exec(open('wizard_test.py').read().split('setup();j=scan()')[0])
+from fixture_wizard import *
 exec('\n'.join(open('areas_test.py').read().splitlines()[1:3]))
 setup()
 add('var/lib/docker/overlay2/abc/diff/server.bin',b'0'*5000000)
@@ -38,7 +38,7 @@ with sync_playwright() as pw:
  page.get_by_text('Add standard items').focus();page.keyboard.press('Enter')
  page.wait_for_timeout(180)
  assert '· 4' in page.locator('[data-nav=plan]').inner_text()
- page.reload();page.wait_for_timeout(1000)
+ page.reload();page.locator('[data-nav=plan]').filter(has_text='· 4').wait_for(timeout=8000)
  assert '· 4' in page.locator('[data-nav=plan]').inner_text()
  page.locator('[data-nav=areas]').click()
  page.locator('select[aria-label="Specialized view"]').select_option('backup')

@@ -1,4 +1,4 @@
-exec(open('test.py').read().split('with sync_playwright()')[0])
+from fixture_http import *
 import sqlite3
 from unittest.mock import patch
 m=file.with_name('services.py')

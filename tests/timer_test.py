@@ -1,4 +1,4 @@
-exec(open('test.py').read().split('with sync_playwright()')[0])
+from fixture_http import *
 from diskpeek_runtime import engine as e,services
 from unittest.mock import patch
 import datetime,io,http.client

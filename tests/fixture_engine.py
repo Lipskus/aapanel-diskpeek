@@ -22,7 +22,7 @@ os.link(f/'needle.txt',f/'link')
 (f/'ignore').symlink_to('/etc')
 import diskpeek_main
 plugin=diskpeek_main.diskpeek_main()
-sys.modules['flask']=types.SimpleNamespace(session={'uid':2},request=types.SimpleNamespace(method='POST',headers={'X-DiskPeek':'1'}))
+sys.modules['flask']=types.SimpleNamespace(session={'uid':2},request=types.SimpleNamespace(method='POST',headers={'X-DiskPeek':'1','X-DiskPeek-Version':json.loads((base/'info.json').read_text())['versions']}))
 assert not plugin.bootstrap(None)['ok']
 sys.modules['flask'].session['uid']=1
 def api(k,**a):

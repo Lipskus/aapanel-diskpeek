@@ -21,6 +21,7 @@ file.write_text(file.read_text().replace("dict.fromkeys(ROOTS+[x for x in m if m
 import importlib
 import fixture_engine
 importlib.reload(diskpeek_main)
+sys.modules['flask'].request.headers['X-DiskPeek-Version']=version
 plugin=fixture_engine.plugin=diskpeek_main.diskpeek_main()
 assert api('bootstrap')['job']['id']==j['id']
 assert api('operations')['options']['warn']==77

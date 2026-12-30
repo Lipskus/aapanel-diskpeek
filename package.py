@@ -14,6 +14,8 @@ FILES = ('diskpeek_main.py', 'info.json', 'install.sh', 'icon.png', 'index.html'
 
 def main():
     version = json.loads((PLUGIN / 'info.json').read_text())['versions']
+    if f"BACKEND_VERSION = '{version}'" not in (PLUGIN / 'diskpeek_main.py').read_text().splitlines():
+        raise ValueError('Adapter version differs from info.json')
     for name in ('package.json', 'package-lock.json'):
         if json.loads((ROOT / name).read_text())['version'] != version:
             raise ValueError(f'Version mismatch in {name}')

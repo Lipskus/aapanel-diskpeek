@@ -1,7 +1,11 @@
 // One client per plugin instance. Keep the panel token and transport in the host adapter.
-export function panelClient(plugin:string,header:string,onBootstrap:(data:any)=>void,tr:(msg:string)=>string){
+export function panelClient(plugin:string,header:string,onBootstrap:(data:any)=>void,tr:(msg:string)=>string,onMismatch:(version:unknown)=>void){
  const win=window as any
- let disposed=false
+ let disposed=false,blocked=false
+ const mismatch= (version:unknown):never=>{
+  if(!blocked){blocked=true;onMismatch(version)}
+  throw Error('Version mismatch. Restart aaPanel from Home and reload the page.')
+ }
  const pending=new Set<()=>void>()
  const api=async(method:string,params:any={})=>{
   // Back off in the browser only after an explicit lock refusal on a read.
@@ -18,9 +22,10 @@ export function panelClient(plugin:string,header:string,onBootstrap:(data:any)=>
   }
  }
  const requestOnce=async(method:string,params:any)=>{
+  if(blocked)mismatch(null)
   if(disposed)throw Error('Plugin closed.')
   const url='/plugin?action=a&name='+encodeURIComponent(plugin)+'&s='+method
-  const headers={[header]:'1',...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})}
+  const headers={[header]:'1',[header+'-Version']:__DP_VERSION__,...(win.vite_public_request_token?{'x-http-token':win.vite_public_request_token}:{})}
   const ms=method==='updates'?5000:30000
   const control=new AbortController()
  
@@ -51,6 +56,10 @@ export function panelClient(plugin:string,header:string,onBootstrap:(data:any)=>
    let r:any=await Promise.race([send(),deadline])
    if(typeof r==='string')r=JSON.parse(r)
    if(r?.data?.ok!==undefined)r=r.data
+   if(r?.code==='version_mismatch'||(r?.backend_version!==undefined&&r.backend_version!==__DP_VERSION__))mismatch(r?.backend_version)
+   if(r?.ok&&method==='bootstrap'&&r.data?.backend_version!==__DP_VERSION__)mismatch(r.data?.backend_version)
+   if(r?.ok&&method==='updates'&&r.data?.current&&r.data.current!==__DP_VERSION__)mismatch(r.data.current)
+   if(blocked)mismatch(null)
    if(!r?.ok)throw Object.assign(Error(tr(r?.error||r?.msg||'Check aaPanel session.')),{code:r?.code})
    if(method==='bootstrap')onBootstrap(r.data)
    return r.data

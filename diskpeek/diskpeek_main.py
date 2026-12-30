@@ -1,9 +1,23 @@
 # coding: utf-8
 import os
 import sys
+import json
 import importlib.util
 
 BASE = os.path.dirname(os.path.realpath(__file__))
+
+# A literal remains tied to this loaded adapter even after a directory exchange.
+BACKEND_VERSION = '1.0.1'
+
+
+def _compatible(request):
+    try:
+        with open(os.path.join(BASE, 'info.json'), encoding='utf-8') as stream:
+            installed = json.load(stream)['versions']
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return installed == BACKEND_VERSION == request.headers.get('X-DiskPeek-Version')
+
 
 def _dispatch(method, args):
     from flask import session, request
@@ -11,13 +25,18 @@ def _dispatch(method, args):
         return dict(ok=False,error='Main aaPanel administrator session required (UID 1).')
     if method in ('operations','report','updates') and request.headers.get('X-DiskPeek')!='1':
         return dict(ok=False,error='Refresh the plugin in aaPanel.')
+    if not _compatible(request):
+        return dict(ok=False, code='version_mismatch', backend_version=BACKEND_VERSION,
+                    error='Version mismatch. Restart aaPanel from Home, then reload the page and reopen DiskPeek.')
     try:
         # Keep the plugin independent of the panel's import path.
         spec = importlib.util.spec_from_file_location('diskpeek_api', os.path.join(BASE,'diskpeek_runtime','engine.py'))
         api = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(api)
         result = api.handle(method, args)
-        return dict(ok=True,data=result)
+        if method == 'bootstrap':
+            result['backend_version'] = BACKEND_VERSION
+        return dict(ok=True,data=result,backend_version=BACKEND_VERSION)
     except BlockingIOError:
         return dict(ok=False,error='DiskPeek is busy. Refresh status in a moment.',code='busy')
     except ValueError as exc:

@@ -8,7 +8,7 @@ assert not api('updates',actionName='status')['available']
 assert not plugin.updates(types.SimpleNamespace(actionName='daily'))['ok']
 sys.modules['flask'].request.headers.clear()
 assert not plugin.updates(types.SimpleNamespace(actionName='enable'))['ok']
-sys.modules['flask'].request.headers['X-DiskPeek']='1'
+sys.modules['flask'].request.headers.update({'X-DiskPeek':'1','X-DiskPeek-Version':version})
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or None)
  page=b.new_page(viewport={'width':1366,'height':930})

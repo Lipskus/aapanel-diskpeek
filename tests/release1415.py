@@ -24,7 +24,7 @@ a=plan()
 blocked('wiz_run',approval=a,**dict(args,localIds='[]'))
 blocked('wiz_run',approval=a,**dict(args,rebuild=''))
 sys.modules['flask'].session['uid']=2;blocked('wiz_run',approval=a,**args);sys.modules['flask'].session['uid']=1
-sys.modules['flask'].request.headers={};blocked('wiz_run',approval=a,**args);sys.modules['flask'].request.headers={'X-DiskPeek':'1'}
+sys.modules['flask'].request.headers={};blocked('wiz_run',approval=a,**args);sys.modules['flask'].request.headers={'X-DiskPeek':'1','X-DiskPeek-Version':json.loads((base/'info.json').read_text())['versions']}
 svc.write_text(svc.read_text()+"\ndef docker():return dict(unavailable='offline')\n")
 op('wiz_run',approval=a,**args)
 assert wait()['state']=='review' and not (tmp/'state/fake-image-removed').exists()

@@ -21,7 +21,6 @@ jobs:
           python-version: '3.12'
       - run: |
           npm ci --no-audit --no-fund
-          npm run build
           python tests/verify_build.py
           unzip -tq dist/diskpeek.zip
           sha256sum dist/diskpeek.zip

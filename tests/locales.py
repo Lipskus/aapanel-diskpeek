@@ -50,6 +50,7 @@ with sync_playwright() as pw:
   page.locator('.dp:not(.dark)').wait_for()
   page.locator('[data-nav=settings]').click()
   assert not page.locator('button[title*="theme" i]').count()
+ page.unroute_all(behavior='wait')
  assert not errors,errors
  b.close()
 print('Panel languages, fallback and theme updates OK')

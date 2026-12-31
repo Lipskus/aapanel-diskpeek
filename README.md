@@ -24,7 +24,7 @@
 
 ## Install or update
 
-**[1.0.1 compatibility check](docs/releases/1.0.1.md)** — If DiskPeek reports incompatible versions, use **Home → Restart → Restart Panel** in aaPanel. Reload the page and reopen DiskPeek. No server reboot is needed. If the warning persists, check the installed ZIP before retrying.
+**[1.0.2 compatibility checks](docs/releases/1.0.2.md)** — Follow the [diagnostic steps](docs/recovery.md#version-warnings) for your specific warning. Only a cached Python adapter calls for a panel restart.
 
 1. Download **diskpeek.zip**. Use the stable link for production or open the [branch ZIP](dist/diskpeek.zip) and choose **Download raw file** to test this build. The GitHub source archive has a different layout.
 2. Sign in as the main aaPanel administrator. Open **App Store → Third-party Plug-ins** and upload the unopened ZIP using the local import option. The package includes the compiled interface and uses aaPanel’s Python runtime.

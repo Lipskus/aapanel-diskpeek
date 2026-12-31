@@ -18,7 +18,7 @@ const shadow=root.attachShadow({mode:'open'})
 const style=document.createElement('style');style.textContent=css;shadow.append(style)
 const el=document.createElement('div');shadow.append(el)
 const icons={House,Trash2,CodeXml,Package,FileClock,ListChecks,ClipboardCheck,Check,Square,Container,Monitor,Globe,Database,PanelsTopLeft,ScrollText,Archive,Ellipsis,Settings,History,Brush,TrendingUp,Lightbulb,FolderOpen,Files,ArrowRight,FileArchive,FileText,ChevronDown,HardDrive,Scan,Layers,ChevronRight,Folder,File,ChartPie,Search,Copy,Download,RefreshCw,Expand,Minimize2,X,CheckCircle,Server,ArrowLeft,ChartNoAxesColumn,Info,LayoutDashboard,FileSearch,Clock,ShieldCheck}
-function restartNotice(version:unknown){
+function versionNotice(version:unknown,reason:string){
  const alert=document.createElement('section')
  alert.setAttribute('role','alert')
  alert.tabIndex=-1
@@ -28,14 +28,21 @@ function restartNotice(version:unknown){
  const title=document.createElement('strong')
  title.textContent='DiskPeek · UI '+__DP_VERSION__+' / Python '+actual
  const message=document.createElement('p')
- message.textContent=pl?'Wersje dodatku są niespójne. Uruchom ponownie panel aaPanel z Home → Restart → Restart Panel. Odśwież stronę i otwórz DiskPeek ponownie. Nie restartuj serwera.':'Plugin versions differ. Restart aaPanel via Home → Restart → Restart Panel. Reload the page and reopen DiskPeek. Do not reboot the server.'
+ const messages:Record<string,string[]>={
+  manifest:['DiskPeek info.json is missing or invalid. Check the installed files against a verified ZIP before continuing.','Brak pliku info.json lub błędna zawartość. Porównaj pliki DiskPeek ze zweryfikowaną paczką ZIP.'],
+  package:['Installed DiskPeek files disagree. Restore a complete, verified package before continuing.','Pliki DiskPeek są niespójne. Przywróć kompletną, zweryfikowaną paczkę.'],
+  runtime:['aaPanel is running an older copy of the Python adapter. Use Home → Restart → Restart Panel, then reopen DiskPeek. Do not reboot the server.','aaPanel używa poprzedniej kopii modułu Python. Wybierz Home → Restart → Restart Panel i otwórz DiskPeek ponownie. Nie restartuj serwera.'],
+  interface:['Reload the page and reopen DiskPeek. If the warning persists, verify the installed interface.','Odśwież stronę i otwórz DiskPeek ponownie. Jeśli problem wróci, sprawdź pliki interfejsu.'],
+  unknown:['Reload the page and reopen DiskPeek. If the versions still differ, check the installed package and loaded Python module.','Odśwież stronę i otwórz DiskPeek ponownie. Jeśli wersje nadal się różnią, sprawdź paczkę oraz załadowany moduł Python.']
+ }
+ message.textContent=(Object.prototype.hasOwnProperty.call(messages,reason)?messages[reason]:messages.unknown)[pl?1:0]
  alert.append(title,message)
  el.hidden=true
  el.inert=true
  shadow.append(alert)
  alert.focus()
 }
-const client=panelClient('diskpeek','X-DiskPeek',data=>setLanguage(data.language),tr,restartNotice)
+const client=panelClient('diskpeek','X-DiskPeek',data=>setLanguage(data.language),tr,versionNotice)
 const api=client.api
 let disposed=false
 const app=createApp({render,setup(){

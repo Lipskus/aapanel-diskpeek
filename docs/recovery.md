@@ -2,6 +2,16 @@
 
 [User guide](guide.md) · [Update screenshots](gallery.md#updates)
 
+## Version warnings
+
+DiskPeek blocks incompatible requests before running the operation. Do not retry a write until you have checked its status.
+
+- Missing or invalid `info.json` or conflicting files — compare the installation with the verified ZIP. Restore the complete package if necessary.
+- Stale interface or unknown older backend — reload the page and reopen DiskPeek. If the warning persists, compare installed files and the loaded module.
+- Cached Python adapter — after confirming the installation and waiting for active work to finish, use **Home → Restart → Restart Panel** in aaPanel and reopen DiskPeek. A server reboot is unnecessary.
+
+The 1.0.2 updater checks all three version declarations before and after the directory swap. If restoring the previous directory fails, preserve the staging directory and follow the manual recovery procedure below.
+
 ## Before updating
 
 Keep the previous installer and a private snapshot of the plugin code and state. Finish active scans and cleanup first. Note the version and the last action. Choose **Manual** in **Settings → Updates · About DiskPeek** if you want to test a specific build without scheduled installation. A branch ZIP is not offered by the stable updater.

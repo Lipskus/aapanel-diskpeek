@@ -51,6 +51,20 @@ with tempfile.TemporaryDirectory() as work:
         if p.is_file():
             assert p.read_bytes()==(project/p.relative_to(parent)).read_bytes(), p
     u.smoke(u.ROOT)
+    # A fresh digest alone cannot prove all three components share one build.
+    for member in ('info.json', 'diskpeek_main.py', 'index.html'):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(data)) as original, zipfile.ZipFile(buf,'w') as changed:
+            for item in original.infolist():
+                body = original.read(item)
+                if item.filename == 'diskpeek/' + member:
+                    assert v.encode() in body
+                    body = body.replace(v.encode(), b'8.0.0')
+                changed.writestr(item, body)
+        mixed = buf.getvalue()
+        target = '8.0.0' if member == 'info.json' else v
+        with tempfile.TemporaryDirectory() as isolated:
+            rejects(lambda:u.stage(mixed,digest(mixed),target,Path(isolated)))
     rejects(lambda:u.stage(data,'0'*64,v,parent))
     rejects(lambda:u.version('2.2.1-rc1'))
     bad = repack('diskpeek/../outside',b'no')
@@ -111,6 +125,14 @@ with tempfile.TemporaryDirectory() as work:
     e.jobs=lambda:[]
     with patch.object(u,'smoke',side_effect=[None,RuntimeError()]):
         assert 'restored' in u.handle(e,'install',v)['error'] and u.installed()=='0.19.0'
+    def drift_after_swap(folder):
+        if folder == u.ROOT:
+            html = folder/'index.html'
+            html.write_bytes(html.read_bytes().replace(v.encode(), b'8.0.0'))
+    with patch.object(u,'smoke',side_effect=drift_after_swap):
+        assert 'restored' in u.handle(e,'install',v)['error']
+        assert u.installed()=='0.19.0'
+        assert (u.ROOT/'index.html').read_bytes()==(project/'diskpeek/index.html').read_bytes()
     u.CRON.write_text(u.MARKER+'\n')
     result=u.handle(e,'daily')
     assert result['current']==v and not result['error'],result

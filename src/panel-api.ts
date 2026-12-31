@@ -1,10 +1,10 @@
 // One client per plugin instance. Keep the panel token and transport in the host adapter.
-export function panelClient(plugin:string,header:string,onBootstrap:(data:any)=>void,tr:(msg:string)=>string,onMismatch:(version:unknown)=>void){
+export function panelClient(plugin:string,header:string,onBootstrap:(data:any)=>void,tr:(msg:string)=>string,onMismatch:(version:unknown,reason:string)=>void){
  const win=window as any
  let disposed=false,blocked=false
- const mismatch= (version:unknown):never=>{
-  if(!blocked){blocked=true;onMismatch(version)}
-  throw Error('Version mismatch. Restart aaPanel from Home and reload the page.')
+ const mismatch= (version:unknown,reason='unknown'):never=>{
+  if(!blocked){blocked=true;onMismatch(version,reason)}
+  throw Error('DiskPeek version check failed.')
  }
  const pending=new Set<()=>void>()
  const api=async(method:string,params:any={})=>{
@@ -56,9 +56,10 @@ export function panelClient(plugin:string,header:string,onBootstrap:(data:any)=>
    let r:any=await Promise.race([send(),deadline])
    if(typeof r==='string')r=JSON.parse(r)
    if(r?.data?.ok!==undefined)r=r.data
-   if(r?.code==='version_mismatch'||(r?.backend_version!==undefined&&r.backend_version!==__DP_VERSION__))mismatch(r?.backend_version)
+   if(r?.code==='version_mismatch')mismatch(r.backend_version,r.reason)
+   if(r?.backend_version!==undefined&&r.backend_version!==__DP_VERSION__)mismatch(r.backend_version)
    if(r?.ok&&method==='bootstrap'&&r.data?.backend_version!==__DP_VERSION__)mismatch(r.data?.backend_version)
-   if(r?.ok&&method==='updates'&&r.data?.current&&r.data.current!==__DP_VERSION__)mismatch(r.data.current)
+   if(r?.ok&&method==='updates'&&r.data?.current&&r.data.current!==__DP_VERSION__)mismatch(r.backend_version,'interface')
    if(blocked)mismatch(null)
    if(!r?.ok)throw Object.assign(Error(tr(r?.error||r?.msg||'Check aaPanel session.')),{code:r?.code})
    if(method==='bootstrap')onBootstrap(r.data)

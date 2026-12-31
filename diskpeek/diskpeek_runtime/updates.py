@@ -151,9 +151,22 @@ def stage(data, digest, target, dest):
     plugin = dest / 'diskpeek'
     for name in ('diskpeek_main.py', 'info.json', 'index.html', 'install.sh', 'icon.png', 'diskpeek_runtime/engine.py', 'diskpeek_runtime/updates.py'):
         require((plugin / name).is_file() and (plugin / name).stat().st_size, 'Incomplete package.')
+    verify_versions(plugin, target)
+    return plugin
+
+
+def verify_versions(plugin, target):
+    # Check the literal used by the adapter and the actual JS handshake binding.
+    version(target)
     info = json.loads((plugin / 'info.json').read_text())
     require(info['name'] == 'diskpeek' and info['versions'] == target, 'Package version mismatch.')
-    return plugin
+    adapter = (plugin / 'diskpeek_main.py').read_text(encoding='utf-8')
+    require(re.findall(r"^BACKEND_VERSION = '([^']+)'$", adapter, re.M) == [target],
+            'Python adapter version mismatch.')
+    html = (plugin / 'index.html').read_text(encoding='utf-8')
+    prefix = '<script>\n(()=>{const __DP_VERSION__="'
+    require(html.count(prefix) == 1 and prefix + target + '";\n' in html,
+            'Interface version mismatch.')
 
 
 def smoke(plugin):
@@ -192,7 +205,7 @@ def deploy(e, target, url, digest, auto):
             cleanup = False
             try:
                 smoke(ROOT)
-                require(installed() == target, 'Installed version mismatch.')
+                verify_versions(ROOT, target)
             except Exception:
                 exchange(ROOT, new)
                 cleanup = True

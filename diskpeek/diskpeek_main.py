@@ -1,5 +1,6 @@
 # coding: utf-8
 import os
+import re
 import sys
 import json
 import importlib.util
@@ -7,16 +8,35 @@ import importlib.util
 BASE = os.path.dirname(os.path.realpath(__file__))
 
 # A literal remains tied to this loaded adapter even after a directory exchange.
-BACKEND_VERSION = '1.0.1'
+BACKEND_VERSION = '1.0.2'
 
 
-def _compatible(request):
+def _version_error(request):
+    def fail(reason, message):
+        return dict(ok=False, code='version_mismatch', reason=reason,
+                    backend_version=BACKEND_VERSION, error=message)
+
     try:
         with open(os.path.join(BASE, 'info.json'), encoding='utf-8') as stream:
-            installed = json.load(stream)['versions']
+            info = json.load(stream)
+        installed = info['versions']
+        if (info.get('name') != 'diskpeek' or not isinstance(installed, str)
+                or not re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+(?:-rc[.][0-9]+)?', installed)):
+            raise ValueError()
     except (OSError, ValueError, KeyError, TypeError):
-        return False
-    return installed == BACKEND_VERSION == request.headers.get('X-DiskPeek-Version')
+        return fail('manifest', 'Missing or invalid info.json. Verify the installed DiskPeek package.')
+    if installed != BACKEND_VERSION:
+        # Only recommend a restart if the adapter on disk matches the manifest.
+        try:
+            with open(os.path.join(BASE, 'diskpeek_main.py'), encoding='utf-8') as stream:
+                versions = re.findall(r"^BACKEND_VERSION = '([^']+)'$", stream.read(), re.M)
+        except (OSError, UnicodeError):
+            versions = []
+        if versions != [installed]:
+            return fail('package', 'Inconsistent DiskPeek files. Verify the installed package.')
+        return fail('runtime', 'Cached Python adapter. Restart aaPanel and reopen DiskPeek.')
+    if request.headers.get('X-DiskPeek-Version') != installed:
+        return fail('interface', 'Reload the page and reopen DiskPeek.')
 
 
 def _dispatch(method, args):
@@ -25,9 +45,9 @@ def _dispatch(method, args):
         return dict(ok=False,error='Main aaPanel administrator session required (UID 1).')
     if method in ('operations','report','updates') and request.headers.get('X-DiskPeek')!='1':
         return dict(ok=False,error='Refresh the plugin in aaPanel.')
-    if not _compatible(request):
-        return dict(ok=False, code='version_mismatch', backend_version=BACKEND_VERSION,
-                    error='Version mismatch. Restart aaPanel from Home, then reload the page and reopen DiskPeek.')
+    error = _version_error(request)
+    if error:
+        return error
     try:
         # Keep the plugin independent of the panel's import path.
         spec = importlib.util.spec_from_file_location('diskpeek_api', os.path.join(BASE,'diskpeek_runtime','engine.py'))
